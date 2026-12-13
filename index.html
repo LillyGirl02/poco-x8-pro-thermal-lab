@@ -1335,6 +1335,8 @@
               <span id="chargeStatusBadge" class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"></span>
               <span id="chargeLiveWattsReadout" class="block text-xs text-emerald-300 font-bold mt-1"></span>
               <span id="chargeLiveRateReadout" class="block text-[10px] text-cyan-300 mt-0.5"></span>
+              <span id="gameBatteryPowerReadout" class="hidden block text-[10px] text-amber-300 mt-0.5" aria-live="polite"></span>
+              <span id="gameBatteryEtaReadout" class="hidden block text-[10px] text-slate-400 mt-0.5"></span>
             </div>
           </div>
 
@@ -1603,7 +1605,11 @@
           gameWeights: { light: 'Leve', medium: 'Médio', heavy: 'Pesado', extreme: 'Extremo' },
           addCustomGame: 'Adicionar Jogo Personalizado',
           noGame: 'Nenhum jogo selecionado',
-          gameLoadSummary: (cpu, gpu, fps, effectiveFps, throttled) => `SoC ${cpu.toFixed(1)} W + GPU ${gpu.toFixed(1)} W · ${fps} FPS alvo · ${effectiveFps} FPS atual${throttled ? ' · THROTTLING' : ''}`,
+          gameLoadSummary: (cpu, gpu, fps, effectiveFps, throttled, systemWatts) => `SoC ${cpu.toFixed(1)} W + GPU ${gpu.toFixed(1)} W + Tela/sistema ~${systemWatts.toFixed(1)} W · ${fps} FPS alvo · ${effectiveFps} FPS atual${throttled ? ' · THROTTLING' : ''}`,
+          gameBatteryBalance: (watts) => `Balanço líquido da bateria: ${watts > 0 ? '+' : ''}${watts.toFixed(1)} W`,
+          gameBatteryRate: (rate, speed) => `Saldo (${speed}x): ${rate > 0 ? '+' : ''}${rate.toFixed(3)}%/s`,
+          gameBatteryRuntime: (duration) => `Autonomia restante estimada: ${duration}`,
+          gameBatteryExhausted: 'BATERIA ESGOTADA (0%)',
           exportCsv: 'Exportar CSV',
           csvHeaders: ['Tempo (ISO 8601)', 'Cidade/Clima', 'Jogo Ativo', 'Temp. Ambiente °C', 'Umidade %', 'Ponto de Orvalho °C', 'Temp. Carcaça °C', 'Temp. Bateria °C', 'Temp. SoC °C', 'Potência Carga W', 'Perda Joule W', 'FPS', 'Saúde SOH %'],
           destructiveOn: 'Modo Destrutivo: ON',
@@ -1820,7 +1826,11 @@
           gameWeights: { light: 'Light', medium: 'Medium', heavy: 'Heavy', extreme: 'Extreme' },
           addCustomGame: 'Add Custom Game',
           noGame: 'No game selected',
-          gameLoadSummary: (cpu, gpu, fps, effectiveFps, throttled) => `SoC ${cpu.toFixed(1)} W + GPU ${gpu.toFixed(1)} W · ${fps} FPS target · ${effectiveFps} FPS current${throttled ? ' · THROTTLING' : ''}`,
+          gameLoadSummary: (cpu, gpu, fps, effectiveFps, throttled, systemWatts) => `SoC ${cpu.toFixed(1)} W + GPU ${gpu.toFixed(1)} W + Screen/system ~${systemWatts.toFixed(1)} W · ${fps} FPS target · ${effectiveFps} FPS current${throttled ? ' · THROTTLING' : ''}`,
+          gameBatteryBalance: (watts) => `Net battery power: ${watts > 0 ? '+' : ''}${watts.toFixed(1)} W`,
+          gameBatteryRate: (rate, speed) => `Net (${speed}x): ${rate > 0 ? '+' : ''}${rate.toFixed(3)}%/s`,
+          gameBatteryRuntime: (duration) => `Estimated remaining runtime: ${duration}`,
+          gameBatteryExhausted: 'BATTERY DEPLETED (0%)',
           exportCsv: 'Export CSV',
           csvHeaders: ['Time (ISO 8601)', 'City/Weather', 'Active Game', 'Ambient Temp. °C', 'Humidity %', 'Dew Point °C', 'Chassis Temp. °C', 'Battery Temp. °C', 'SoC Temp. °C', 'Charge Power W', 'Joule Loss W', 'FPS', 'SOH Health %'],
           destructiveOn: 'Destructive Mode: ON',
@@ -1929,6 +1939,8 @@
           chargeNoteActive: (w, nom, elapsed, gen, rise, temp, peak, eta100) => `Delivering ${w.toFixed(1)}W (${nom}W nominal) for ${elapsed}: Joule loss of ${gen.toFixed(1)}W raises battery by +${rise.toFixed(1)}°C (${temp.toFixed(1)}°C | Peak ${peak.toFixed(1)}°C). Estimated to 100%: ${eta100}.`
         }
       };
+
+      const GAME_SYSTEM_POWER_WATTS = 2.5;
 
       const GAME_WEIGHT_POWER = {
         light: { socWatts: 3.2, gpuWatts: 4.0 },
@@ -2191,6 +2203,7 @@
         history: [],
         historyTimer: 0,
         gameProfile: null,
+        gameBatteryDepleted: false,
         gameHeatRise: 0,
         gameThermalRise: { processor: 0, battery: 0, chassis: 0 },
         liveChargeWatts: 0,
@@ -2346,6 +2359,11 @@
         speedMult: 60
       };
 
+      function startCharging() {
+        chargeSim.running = true;
+        sim.gameBatteryDepleted = false;
+      }
+
       const rootState = {
         backend: 'ksu',
         category: 'kernel',
@@ -2379,7 +2397,7 @@
       }
 
       function getCurrentGameFps() {
-        if (!sim.gameProfile) return 0;
+        if (!sim.gameProfile || sim.gameBatteryDepleted) return 0;
         const temp = sim.temps.processor;
         const batteryTemp = sim.temps.battery;
         if (temp < -45) return Math.max(0, Math.round(sim.gameProfile.fps * 0.35));
@@ -2392,6 +2410,12 @@
 
         const throttledFps = 85 - severity * 10;
         return Math.max(75, Math.min(85, Math.round(throttledFps)));
+      }
+
+      function getGameConsumptionWatts() {
+        return sim.gameProfile && !sim.gameBatteryDepleted
+          ? sim.gameProfile.socWatts + sim.gameProfile.gpuWatts + GAME_SYSTEM_POWER_WATTS
+          : 0;
       }
 
       function renderGameOptions() {
@@ -2423,8 +2447,9 @@
           profile.gpuWatts,
           profile.fps,
           fps,
-          fps < profile.fps
-        );
+          fps < profile.fps,
+          GAME_SYSTEM_POWER_WATTS
+        ) + (sim.gameBatteryDepleted ? ` · ${i18n[sim.lang].gameBatteryExhausted}` : '');
       }
 
       function applyChassisFinish(finish) {
@@ -2685,7 +2710,7 @@
         applyLanguage(sim.lang);
       }
 
-      const BATTERY_CAPACITY_WH = (6500 / 1000) * 3.85;
+      const BATTERY_CAPACITY_WH = 25.15;
       const CHARGE_THROTTLE_START_C = 45;
       const CHARGE_THROTTLE_FULL_C = 46;
       const CHARGE_THERMAL_MIN_MULT = 0.35;
@@ -2896,7 +2921,7 @@
       }
 
       function stepGameThermalDynamics(dt) {
-        const profile = sim.gameProfile;
+        const profile = sim.gameBatteryDepleted ? null : sim.gameProfile;
         if (dt <= 0) return;
 
         const totalWatts = profile ? (profile.socWatts + profile.gpuWatts) : 0;
@@ -2954,13 +2979,39 @@
         if ($('chargeWindowSpanLabel')) $('chargeWindowSpanLabel').textContent = t.chargeWindowSpan(chargeSim.startPct, chargeSim.targetPct);
         if ($('chargeLiveWattsReadout')) $('chargeLiveWattsReadout').textContent = t.chargeDeliveredLabel(liveWatts);
 
-        const pctPerRealSec = chargeSim.running && liveWatts > 0
-          ? (((liveWatts * chargeSim.speedMult) / 3600) / BATTERY_CAPACITY_WH) * 100
-          : 0;
+        const gameWatts = getGameConsumptionWatts();
+        const netBatteryWatts = liveWatts - gameWatts;
+        const gameActive = Boolean(sim.gameProfile) && !sim.gameBatteryDepleted;
+        const pctPerRealSec = gameActive
+          ? (((netBatteryWatts * chargeSim.speedMult) / 3600) / BATTERY_CAPACITY_WH) * 100
+          : chargeSim.running && liveWatts > 0
+            ? (((liveWatts * chargeSim.speedMult) / 3600) / BATTERY_CAPACITY_WH) * 100
+            : 0;
         if ($('chargeLiveRateReadout')) {
-          $('chargeLiveRateReadout').textContent = chargeSim.speedMult === 1
-            ? t.chargeRateReal(pctPerRealSec)
-            : t.chargeRateMult(chargeSim.speedMult, pctPerRealSec);
+          $('chargeLiveRateReadout').textContent = gameActive
+            ? t.gameBatteryRate(pctPerRealSec, chargeSim.speedMult)
+            : chargeSim.speedMult === 1
+              ? t.chargeRateReal(pctPerRealSec)
+              : t.chargeRateMult(chargeSim.speedMult, pctPerRealSec);
+        }
+        const gamePowerEl = $('gameBatteryPowerReadout');
+        const gameEtaEl = $('gameBatteryEtaReadout');
+        if (gamePowerEl) {
+          gamePowerEl.classList.toggle('hidden', !sim.gameProfile);
+          gamePowerEl.textContent = sim.gameProfile
+            ? sim.gameBatteryDepleted
+              ? t.gameBatteryExhausted
+              : t.gameBatteryBalance(netBatteryWatts)
+            : '';
+        }
+        if (gameEtaEl) {
+          const etaSeconds = netBatteryWatts < 0
+            ? (chargeSim.currentPct / 100 * BATTERY_CAPACITY_WH / Math.abs(netBatteryWatts)) * 3600
+            : Infinity;
+          gameEtaEl.classList.toggle('hidden', !gameActive || netBatteryWatts >= 0);
+          gameEtaEl.textContent = gameActive && netBatteryWatts < 0
+            ? t.gameBatteryRuntime(formatDurationClock(etaSeconds))
+            : '';
         }
 
         const barEl = $('chargeProgressBar');
@@ -3053,36 +3104,52 @@
         const rawDtSec = Math.max(0, Math.min(2.0, (nowMs - lastChargeTickMs) / 1000));
         lastChargeTickMs = nowMs;
 
+        if (chargeSim.running && sim.gameBatteryDepleted) {
+          sim.gameBatteryDepleted = false;
+        }
         const batTemp = sim.temps.battery;
         const liveWatts = chargeSim.running
           ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, batTemp)
           : 0;
-        sim.liveChargeWatts = liveWatts;
-
         const simDt = rawDtSec * chargeSim.speedMult;
         const pctBeforeCharge = chargeSim.currentPct;
+        const gameActive = Boolean(sim.gameProfile) && !sim.gameBatteryDepleted;
+        const gameWatts = gameActive ? getGameConsumptionWatts() : 0;
 
-        if (chargeSim.running && chargeSim.currentPct < chargeSim.targetPct && rawDtSec > 0) {
+        if (gameActive && rawDtSec > 0) {
+          const netBatteryWatts = liveWatts - gameWatts;
+          const batteryDeltaPct = ((netBatteryWatts * simDt) / 3600 / BATTERY_CAPACITY_WH) * 100;
+          chargeSim.currentPct = Math.max(0, Math.min(100, chargeSim.currentPct + batteryDeltaPct));
+          if (chargeSim.running) chargeSim.elapsedSec += simDt;
+
+          if (netBatteryWatts < 0 && chargeSim.currentPct <= 0) {
+            chargeSim.currentPct = 0;
+            sim.gameBatteryDepleted = true;
+            chargeSim.running = false;
+          } else if (netBatteryWatts > 0 && chargeSim.running && chargeSim.currentPct >= chargeSim.targetPct) {
+            chargeSim.currentPct = chargeSim.targetPct;
+            chargeSim.running = false;
+          }
+        } else if (chargeSim.running && chargeSim.currentPct < chargeSim.targetPct && rawDtSec > 0) {
           chargeSim.elapsedSec += simDt;
-
           if (liveWatts > 0) {
             const addedWh = (liveWatts * simDt) / 3600;
             const addedPct = (addedWh / BATTERY_CAPACITY_WH) * 100;
             chargeSim.currentPct = Math.min(chargeSim.targetPct, 100, chargeSim.currentPct + addedPct);
           }
-
           if (chargeSim.currentPct >= chargeSim.targetPct) {
             chargeSim.currentPct = chargeSim.targetPct;
             chargeSim.running = false;
           }
         }
 
+        sim.liveChargeWatts = chargeSim.running ? liveWatts : 0;
         const unit = getActiveUnit();
         if (unit) {
-          const chargedPct = Math.max(0, chargeSim.currentPct - pctBeforeCharge);
-          unit.cycles += chargedPct / 100;
-          unit.health = Math.max(0, unit.health - (chargedPct / 100) * 0.025);
-          const agingSeconds = chargeSim.running ? simDt : rawDtSec;
+          const throughputPct = Math.abs(chargeSim.currentPct - pctBeforeCharge);
+          unit.cycles += throughputPct / 100;
+          unit.health = Math.max(0, unit.health - (throughputPct / 100) * 0.025);
+          const agingSeconds = chargeSim.running || gameActive ? simDt : rawDtSec;
           if (sim.temps.battery > 45) {
             unit.timeAbove45Sec += agingSeconds;
             unit.health = Math.max(0, unit.health - agingSeconds * 0.00008);
@@ -3182,7 +3249,7 @@
         chargeSim.targetPct = 100;
         chargeSim.currentPct = 0;
         chargeSim.elapsedSec = 0;
-        chargeSim.running = true;
+        startCharging();
         lastChargeTickMs = performance.now();
         updateChargingUI(getEffectiveChargeWattsAtPct(0, watts, sim.temps.battery));
       }
@@ -4619,7 +4686,11 @@
               chargeSim.currentPct = chargeSim.startPct;
               chargeSim.elapsedSec = 0;
             }
-            chargeSim.running = !chargeSim.running;
+            if (chargeSim.running) {
+              chargeSim.running = false;
+            } else {
+              startCharging();
+            }
             lastChargeTickMs = performance.now();
             updateChargingUI(chargeSim.running ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery) : 0);
           });
@@ -4629,7 +4700,7 @@
           $('chargeResetBtn').addEventListener('click', () => {
             chargeSim.currentPct = chargeSim.startPct;
             chargeSim.elapsedSec = 0;
-            chargeSim.running = true;
+            startCharging();
             sim.chargeHeatRise = { chassis: 0, processor: 0, battery: 0 };
             sim.sessionPeakBatTemp = sim.ambientBase.battery;
             lastChargeTickMs = performance.now();
@@ -4677,7 +4748,7 @@
             }
             chargeSim.currentPct = chargeSim.startPct;
             chargeSim.elapsedSec = 0;
-            chargeSim.running = true;
+            startCharging();
             lastChargeTickMs = performance.now();
             updateChargingUI(getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery));
           });
@@ -4688,7 +4759,7 @@
             const minAllowed = Math.min(100, chargeSim.startPct + 1);
             chargeSim.targetPct = Math.max(minAllowed, Math.min(100, parseInt(e.target.value, 10) || 100));
             if (chargeSim.currentPct < chargeSim.targetPct) {
-              chargeSim.running = true;
+              startCharging();
             }
             lastChargeTickMs = performance.now();
             updateChargingUI(chargeSim.running ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery) : 0);
@@ -4704,7 +4775,7 @@
             chargeSim.targetPct = tVal;
             chargeSim.currentPct = s;
             chargeSim.elapsedSec = 0;
-            chargeSim.running = true;
+            startCharging();
             lastChargeTickMs = performance.now();
             updateChargingUI(getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery));
           });
