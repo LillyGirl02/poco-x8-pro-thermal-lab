@@ -630,6 +630,15 @@
           </div>
         </div>
 
+        <div class="mb-3 rounded-2xl bg-black/25 border border-white/10 p-3">
+          <label id="weatherCitySearchLabel" for="weatherCitySearch" class="block text-[10px] font-mono-tech uppercase tracking-wider text-slate-400 mb-1.5">Buscar cidade no mundo</label>
+          <input id="weatherCitySearch" type="search" autocomplete="off" class="w-full rounded-xl bg-slate-950/80 border border-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60" placeholder="Digite ao menos 2 caracteres" />
+          <select id="weatherCitySelect" class="w-full mt-2 rounded-xl bg-slate-950/80 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400/60" disabled>
+            <option value="">Digite uma cidade para buscar</option>
+          </select>
+          <p id="weatherStatus" role="status" aria-live="polite" class="text-[10px] text-slate-400 mt-2">A temperatura e a umidade locais serão aplicadas ao simulador.</p>
+        </div>
+
         <div class="flex items-center justify-between gap-2 mb-2.5">
           <div class="flex items-center gap-1 font-mono-tech text-xs">
             <button type="button" data-step="-5" class="step-btn px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 transition">-5°</button>
@@ -1396,6 +1405,17 @@
           chargeHeatOff: '❄️ Calor Carga: OFF',
           thermalControlSubtitle: 'Escala extrema: -100°C (Criogenia) até +150°C',
           targetPrefix: 'Alvo',
+          weatherCitySearchLabel: 'Buscar cidade no mundo',
+          weatherCityPlaceholder: 'Digite ao menos 2 caracteres',
+          weatherCitySearchPrompt: 'Digite uma cidade para buscar',
+          weatherSelectCity: 'Selecione uma cidade',
+          weatherHint: 'A temperatura e a umidade locais serão aplicadas ao simulador.',
+          weatherSearching: 'Buscando cidades…',
+          weatherNoCities: 'Nenhuma cidade encontrada. Tente outro nome.',
+          weatherChooseCity: 'Selecione uma cidade para buscar o clima atual.',
+          weatherLoading: (city) => `Buscando clima atual de ${city}…`,
+          weatherLoaded: (city, temperature, humidity) => `${city}: ${temperature.toFixed(1)}°C • Umidade relativa: ${humidity}% (aplicado ao simulador)`,
+          weatherError: 'Não foi possível obter o clima. Verifique a conexão e tente novamente.',
           miniChassis: 'CARCAÇA',
           miniSoc: 'SoC DIE',
           miniBat: 'BATERIA Si/C',
@@ -1561,6 +1581,17 @@
           chargeHeatOff: '❄️ Charge Heat: OFF',
           thermalControlSubtitle: 'Extreme scale: -100°C (Cryogenics) to +150°C',
           targetPrefix: 'Target',
+          weatherCitySearchLabel: 'Search cities worldwide',
+          weatherCityPlaceholder: 'Enter at least 2 characters',
+          weatherCitySearchPrompt: 'Enter a city to search',
+          weatherSelectCity: 'Select a city',
+          weatherHint: 'Local temperature and humidity will be applied to the simulator.',
+          weatherSearching: 'Searching cities…',
+          weatherNoCities: 'No cities found. Try another name.',
+          weatherChooseCity: 'Select a city to fetch current weather.',
+          weatherLoading: (city) => `Fetching current weather for ${city}…`,
+          weatherLoaded: (city, temperature, humidity) => `${city}: ${temperature.toFixed(1)}°C • Relative humidity: ${humidity}% (applied to simulator)`,
+          weatherError: 'Could not retrieve weather. Check your connection and try again.',
           miniChassis: 'CHASSIS',
           miniSoc: 'SoC DIE',
           miniBat: 'Si/C BATTERY',
@@ -1897,6 +1928,8 @@
         soundEnabled: false,
         chargeHeatEnabled: true,
         ambientBase: { chassis: 25.0, processor: 27.5, battery: 25.5 },
+        ambientHumidity: null,
+        weatherCity: null,
         chargeHeatRise: { chassis: 0, processor: 0, battery: 0 },
         lastGeneratedHeatWatts: 0,
         lastDissipatedWatts: 0,
@@ -1918,6 +1951,113 @@
         watts: 18,
         pullOffset: { chassis: 0, processor: 0, battery: 0 }
       };
+
+      let weatherSearchTimer = null;
+      let weatherSearchController = null;
+      let weatherRequestController = null;
+      let weatherCities = [];
+      let weatherStatusState = { type: 'hint' };
+
+      function renderWeatherStatus() {
+        const status = $('weatherStatus');
+        if (!status) return;
+        const t = i18n[sim.lang];
+        const state = weatherStatusState;
+        const messages = {
+          hint: () => t.weatherHint,
+          searching: () => t.weatherSearching,
+          noCities: () => t.weatherNoCities,
+          chooseCity: () => t.weatherChooseCity,
+          loading: () => t.weatherLoading(state.city),
+          loaded: () => t.weatherLoaded(state.city, state.temperature, state.humidity),
+          error: () => t.weatherError
+        };
+        status.textContent = (messages[state.type] || messages.hint)();
+        status.className = state.type === 'error'
+          ? 'text-[10px] text-rose-300 mt-2'
+          : 'text-[10px] text-slate-400 mt-2';
+      }
+
+      async function searchWeatherCities(query) {
+        if (weatherSearchController) weatherSearchController.abort();
+        weatherSearchController = new AbortController();
+        const controller = weatherSearchController;
+        const select = $('weatherCitySelect');
+        weatherCities = [];
+        select.replaceChildren(new Option(i18n[sim.lang].weatherSelectCity, ''));
+        select.disabled = true;
+
+        if (query.trim().length < 2) {
+          weatherStatusState = { type: 'hint' };
+          renderWeatherStatus();
+          return;
+        }
+
+        weatherStatusState = { type: 'searching' };
+        renderWeatherStatus();
+        try {
+          const params = new URLSearchParams({
+            name: query.trim(),
+            count: '8',
+            language: sim.lang,
+            format: 'json'
+          });
+          const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`, { signal: controller.signal });
+          if (!response.ok) throw new Error(`Geocoding request failed: ${response.status}`);
+          const data = await response.json();
+          if (controller !== weatherSearchController) return;
+          weatherCities = Array.isArray(data.results) ? data.results : [];
+          for (const [index, city] of weatherCities.entries()) {
+            const option = new Option(
+              [city.name, city.admin1, city.country].filter(Boolean).join(', '),
+              String(index)
+            );
+            select.add(option);
+          }
+          select.disabled = weatherCities.length === 0;
+          weatherStatusState = { type: weatherCities.length ? 'chooseCity' : 'noCities' };
+          renderWeatherStatus();
+        } catch (error) {
+          if (error.name === 'AbortError' || controller !== weatherSearchController) return;
+          weatherStatusState = { type: 'error' };
+          renderWeatherStatus();
+        }
+      }
+
+      async function loadCityWeather(city) {
+        if (weatherRequestController) weatherRequestController.abort();
+        weatherRequestController = new AbortController();
+        const controller = weatherRequestController;
+        const cityName = [city.name, city.admin1, city.country].filter(Boolean).join(', ');
+        weatherStatusState = { type: 'loading', city: cityName };
+        renderWeatherStatus();
+        try {
+          const params = new URLSearchParams({
+            latitude: String(city.latitude),
+            longitude: String(city.longitude),
+            current: 'temperature_2m,relative_humidity_2m',
+            temperature_unit: 'celsius'
+          });
+          const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: controller.signal });
+          if (!response.ok) throw new Error(`Weather request failed: ${response.status}`);
+          const data = await response.json();
+          if (controller !== weatherRequestController) return;
+          const temperature = data.current && data.current.temperature_2m;
+          const humidity = data.current && data.current.relative_humidity_2m;
+          if (!Number.isFinite(temperature) || !Number.isFinite(humidity)) {
+            throw new Error('Weather response is missing current temperature or humidity');
+          }
+          sim.ambientHumidity = humidity;
+          sim.weatherCity = cityName;
+          setTemperature(temperature);
+          weatherStatusState = { type: 'loaded', city: cityName, temperature, humidity };
+          renderWeatherStatus();
+        } catch (error) {
+          if (error.name === 'AbortError' || controller !== weatherRequestController) return;
+          weatherStatusState = { type: 'error' };
+          renderWeatherStatus();
+        }
+      }
 
       const chargeSim = {
         running: true,
@@ -3248,6 +3388,14 @@
           }
         }
         if ($('thermalControlSubtitle')) $('thermalControlSubtitle').textContent = t.thermalControlSubtitle;
+        if ($('weatherCitySearchLabel')) $('weatherCitySearchLabel').textContent = t.weatherCitySearchLabel;
+        if ($('weatherCitySearch')) $('weatherCitySearch').placeholder = t.weatherCityPlaceholder;
+        if ($('weatherCitySelect') && $('weatherCitySelect').options.length) {
+          $('weatherCitySelect').options[0].textContent = $('weatherCitySearch').value.trim().length >= 2
+            ? t.weatherSelectCity
+            : t.weatherCitySearchPrompt;
+        }
+        renderWeatherStatus();
         if ($('couplingToggleBtn')) $('couplingToggleBtn').textContent = sim.coupled ? t.coupledBtn : t.independentBtn;
         syncSelfHeatToggleButtons();
 
@@ -3549,6 +3697,26 @@
         document.querySelectorAll('.lang-btn').forEach((btn) => {
           btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
         });
+
+        if ($('weatherCitySearch')) {
+          $('weatherCitySearch').addEventListener('input', (event) => {
+            clearTimeout(weatherSearchTimer);
+            if (weatherSearchController) weatherSearchController.abort();
+            if (weatherRequestController) weatherRequestController.abort();
+            const query = event.target.value;
+            const select = $('weatherCitySelect');
+            select.replaceChildren(new Option(i18n[sim.lang].weatherCitySearchPrompt, ''));
+            select.disabled = true;
+            weatherSearchTimer = setTimeout(() => searchWeatherCities(query), 350);
+          });
+        }
+        if ($('weatherCitySelect')) {
+          $('weatherCitySelect').addEventListener('change', (event) => {
+            if (event.target.value === '') return;
+            const city = weatherCities[Number(event.target.value)];
+            if (city) loadCityWeather(city);
+          });
+        }
 
         document.querySelectorAll('.mode-tab').forEach((btn) => {
           btn.addEventListener('click', () => switchMode(btn.dataset.mode));
