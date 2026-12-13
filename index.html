@@ -1938,6 +1938,7 @@
       };
       const GAME_PRESETS = [
         { id: 'genshin-120', names: { pt: 'Genshin Impact (120 FPS Ultra)', en: 'Genshin Impact (120 FPS Ultra)' }, fps: 120, weight: 'extreme', socWatts: 6.4, gpuWatts: 10.5 },
+        { id: 'war-thunder-mobile', names: { pt: 'War Thunder Mobile (120 FPS Extremo)', en: 'War Thunder Mobile (120 FPS Extreme)' }, fps: 120, weight: 'extreme', socWatts: 8.4, gpuWatts: 10.5 },
         { id: 'warzone-mobile', names: { pt: 'Call of Duty: Warzone Mobile', en: 'Call of Duty: Warzone Mobile' }, fps: 90, weight: 'extreme', socWatts: 6.5, gpuWatts: 10.5 },
         { id: 'pubg-120', names: { pt: 'PUBG Mobile (120 FPS)', en: 'PUBG Mobile (120 FPS)' }, fps: 120, weight: 'heavy', socWatts: 5.6, gpuWatts: 8.6 },
         { id: 'free-fire-max', names: { pt: 'Free Fire MAX', en: 'Free Fire MAX' }, fps: 120, weight: 'medium', socWatts: 4.4, gpuWatts: 6.2 },
@@ -2191,6 +2192,7 @@
         historyTimer: 0,
         gameProfile: null,
         gameHeatRise: 0,
+        gameThermalRise: { processor: 0, battery: 0, chassis: 0 },
         liveChargeWatts: 0,
         droplets: [],
         frostCrystals: [],
@@ -2379,8 +2381,17 @@
       function getCurrentGameFps() {
         if (!sim.gameProfile) return 0;
         const temp = sim.temps.processor;
-        const scale = temp < -45 ? 0.35 : temp > 115 ? 0.25 : temp > 85 ? Math.max(0.42, 1 - (temp - 85) / 55) : 1;
-        return Math.max(0, Math.round(sim.gameProfile.fps * scale));
+        const batteryTemp = sim.temps.battery;
+        if (temp < -45) return Math.max(0, Math.round(sim.gameProfile.fps * 0.35));
+        if (temp > 115) return Math.max(0, Math.round(sim.gameProfile.fps * 0.25));
+
+        const socSeverity = temp > 80 ? Math.min(1, (temp - 80) / 10) : 0;
+        const batterySeverity = batteryTemp > 45 ? Math.min(1, (batteryTemp - 45) / 8) : 0;
+        const severity = Math.max(socSeverity, batterySeverity);
+        if (severity <= 0) return sim.gameProfile.fps;
+
+        const throttledFps = 85 - severity * 10;
+        return Math.max(75, Math.min(85, Math.round(throttledFps)));
       }
 
       function renderGameOptions() {
@@ -2427,7 +2438,10 @@
       function selectGameProfile(id) {
         const profile = getGameProfileById(id);
         sim.gameProfile = profile ? { ...profile } : null;
-        if (!profile) sim.gameHeatRise = 0;
+        if (!profile) {
+          sim.gameHeatRise = 0;
+          sim.gameThermalRise = { processor: 0, battery: 0, chassis: 0 };
+        }
         saveActiveUnit();
         updateGameLoadReadout();
         renderUnitComparison();
@@ -2487,9 +2501,25 @@
           if ($(`unitComparisonName${suffix}`)) $(`unitComparisonName${suffix}`).textContent = t.unitLabel(unit.id);
           if (!snapshot) return;
           const gameName = getGameDisplayName(snapshot.gameProfile);
-          const fps = snapshot.gameProfile
-            ? Math.round(snapshot.gameProfile.fps * (snapshot.temps.processor < -45 ? 0.35 : snapshot.temps.processor > 115 ? 0.25 : snapshot.temps.processor > 85 ? Math.max(0.42, 1 - (snapshot.temps.processor - 85) / 55) : 1))
-            : '—';
+          let fps = '—';
+          if (snapshot.gameProfile) {
+            if (snapshot.temps.processor < -45) {
+              fps = Math.round(snapshot.gameProfile.fps * 0.35);
+            } else if (snapshot.temps.processor > 115) {
+              fps = Math.round(snapshot.gameProfile.fps * 0.25);
+            } else {
+              const socSeverity = snapshot.temps.processor > 80
+                ? Math.min(1, (snapshot.temps.processor - 80) / 10)
+                : 0;
+              const batterySeverity = snapshot.temps.battery > 45
+                ? Math.min(1, (snapshot.temps.battery - 45) / 8)
+                : 0;
+              const severity = Math.max(socSeverity, batterySeverity);
+              fps = severity > 0
+                ? Math.max(75, Math.min(85, Math.round(85 - severity * 10)))
+                : snapshot.gameProfile.fps;
+            }
+          }
           const values = {
             Game: gameName,
             Battery: `${snapshot.temps.battery.toFixed(1)}°C`,
@@ -2867,10 +2897,36 @@
 
       function stepGameThermalDynamics(dt) {
         const profile = sim.gameProfile;
-        const targetRise = profile ? (profile.socWatts + profile.gpuWatts) * 0.82 : 0;
-        const alpha = 1 - Math.exp(-dt / 90);
-        sim.gameHeatRise += (targetRise - sim.gameHeatRise) * alpha;
-        sim.targets.processor = Math.min(150, Math.max(-100, sim.targets.processor + sim.gameHeatRise));
+        if (dt <= 0) return;
+
+        const totalWatts = profile ? (profile.socWatts + profile.gpuWatts) : 0;
+        const coolerNorm = coolerSim.enabled
+          ? Math.max(5, Math.min(35, coolerSim.watts))
+          : 5;
+        const coolerFactor = coolerSim.enabled
+          ? 1 - ((coolerNorm - 5) / 30) * 0.58
+          : 1;
+
+        const targetRise = {
+          processor: profile ? totalWatts * 2.75 * coolerFactor : 0,
+          battery: profile ? totalWatts * 1.05 * coolerFactor : 0,
+          chassis: profile ? totalWatts * 0.55 * coolerFactor : 0
+        };
+        const alpha = 1 - Math.exp(-dt / (profile ? 105 : 150));
+
+        ['processor', 'battery', 'chassis'].forEach((key) => {
+          sim.gameThermalRise[key] += (targetRise[key] - sim.gameThermalRise[key]) * alpha;
+          sim.gameHeatRise = sim.gameThermalRise.processor;
+
+          const baseTarget = sim.ambientBase[key]
+            + coolerSim.pullOffset[key]
+            + sim.chargeHeatRise[key];
+          sim.targets[key] = Math.min(150, Math.max(-100, baseTarget + sim.gameThermalRise[key]));
+        });
+
+        if (sim.targets.battery > sim.sessionPeakBatTemp) {
+          sim.sessionPeakBatTemp = sim.targets.battery;
+        }
       }
 
       function updateChargingUI(liveWatts) {
