@@ -646,7 +646,7 @@
                   </div>
                   <div class="flex items-center gap-1">
                     <span>5G+</span>
-                    <span id="frontBatPctBadge">0%</span>
+                    <span id="frontBatPctBadge">0.0%</span>
                   </div>
                 </div>
 
@@ -832,6 +832,13 @@
         <h2 id="gamePanelTitle" class="text-sm sm:text-base font-bold text-white mb-3">Jogos / SoC — Teste de Carga</h2>
         <label id="gameSelectLabel" for="gameSelect" class="block text-[10px] font-mono-tech uppercase tracking-wider text-slate-400 mb-1.5">Jogo / preset</label>
         <select id="gameSelect" class="w-full rounded-xl bg-slate-950/80 border border-white/10 px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-400/60"></select>
+        <div id="gameSpeedControls" class="flex flex-wrap items-center gap-1.5 mt-2" aria-label="Velocidade do tempo de jogo">
+          <span id="gameSpeedLabel" class="text-[10px] font-mono-tech uppercase tracking-wider text-slate-400 mr-1">Velocidade do tempo</span>
+          <button type="button" data-speed="1" class="game-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">1x Real</button>
+          <button type="button" data-speed="10" class="game-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">10x</button>
+          <button type="button" data-speed="60" class="game-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-slate-950 transition">60x</button>
+          <button type="button" data-speed="300" class="game-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">300x</button>
+        </div>
         <p id="gameLoadReadout" class="text-[10px] text-violet-200 mt-2" aria-live="polite"></p>
         <div class="mt-3 pt-3 border-t border-white/10">
           <h3 id="customGameTitle" class="text-xs font-bold text-slate-200 mb-2">Adicionar Jogo Personalizado</h3>
@@ -1241,16 +1248,19 @@
         </button>
 
         <div class="inline-flex rounded-xl bg-slate-950/90 p-1 border border-white/15 font-mono-tech text-[11px]">
-          <button type="button" data-speed="1" class="charge-speed-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
+          <button type="button" data-speed="1" class="charge-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
             1x Real
           </button>
-          <button type="button" data-speed="60" class="charge-speed-btn px-2.5 py-1.5 rounded-lg font-bold bg-cyan-400 text-slate-950 transition">
+          <button type="button" data-speed="10" class="charge-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
+            10x
+          </button>
+          <button type="button" data-speed="60" class="charge-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg font-bold bg-cyan-400 text-slate-950 transition">
             60x
           </button>
-          <button type="button" data-speed="300" class="charge-speed-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
+          <button type="button" data-speed="300" class="charge-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
             300x
           </button>
-          <button type="button" data-speed="900" class="charge-speed-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
+          <button type="button" data-speed="900" class="charge-speed-btn speed-scale-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition">
             900x
           </button>
         </div>
@@ -1586,6 +1596,7 @@
           unitLabel: (number) => `Unidade #${number}`,
           unitAdd: '＋ Nova unidade',
           unitSoh: (health) => `SOH ${health.toFixed(1)}%`,
+          unitBatteryLevel: (pct) => `Bateria ${pct.toFixed(1)}%`,
           unitCycles: (cycles) => `${cycles.toFixed(1)} ciclos`,
           unitComparisonTitle: 'Comparativo entre Unidades',
           compareGame: 'Jogo Ativo',
@@ -1595,6 +1606,7 @@
           compareSoh: 'Saúde SOH',
           gamePanelTitle: 'Jogos / SoC — Teste de Carga',
           gameSelectLabel: 'Jogo / preset',
+          gameSpeedLabel: 'Velocidade do tempo',
           gameSelectPrompt: 'Selecione um jogo para testar',
           customGameTitle: 'Adicionar Jogo Personalizado',
           customGameNameLabel: 'Nome do jogo',
@@ -1807,6 +1819,7 @@
           unitLabel: (number) => `Unit #${number}`,
           unitAdd: '＋ New unit',
           unitSoh: (health) => `SOH ${health.toFixed(1)}%`,
+          unitBatteryLevel: (pct) => `Battery ${pct.toFixed(1)}%`,
           unitCycles: (cycles) => `${cycles.toFixed(1)} cycles`,
           unitComparisonTitle: 'Unit Comparison',
           compareGame: 'Active Game',
@@ -1816,6 +1829,7 @@
           compareSoh: 'SOH Health',
           gamePanelTitle: 'Games / SoC — Load Test',
           gameSelectLabel: 'Game / preset',
+          gameSpeedLabel: 'Game time speed',
           gameSelectPrompt: 'Select a game to test',
           customGameTitle: 'Add Custom Game',
           customGameNameLabel: 'Game name',
@@ -2364,6 +2378,24 @@
         sim.gameBatteryDepleted = false;
       }
 
+      function syncSimulationSpeedButtons() {
+        document.querySelectorAll('.speed-scale-btn').forEach((btn) => {
+          const buttonClass = btn.classList.contains('charge-speed-btn')
+            ? 'charge-speed-btn speed-scale-btn'
+            : 'game-speed-btn speed-scale-btn';
+          const textSize = btn.classList.contains('game-speed-btn') ? 'text-[11px] ' : '';
+          btn.className = btn.dataset.speed === String(chargeSim.speedMult)
+            ? `${buttonClass} px-2.5 py-1.5 rounded-lg ${textSize}font-bold bg-cyan-400 text-slate-950 transition`
+            : `${buttonClass} px-2.5 py-1.5 rounded-lg ${textSize}font-bold text-slate-300 hover:text-white transition`;
+        });
+      }
+
+      function setSimulationSpeed(speed) {
+        chargeSim.speedMult = speed;
+        syncSimulationSpeedButtons();
+        updateChargingUI(chargeSim.running ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery) : 0);
+      }
+
       const rootState = {
         backend: 'ksu',
         category: 'kernel',
@@ -2610,6 +2642,7 @@
           tabs.innerHTML = unitState.units.map((unit) => `<button type="button" class="unit-tab min-w-[112px] px-2.5 py-1.5 rounded-xl border text-left font-mono-tech transition" data-unit-id="${unit.id}" role="tab" aria-selected="false">
             <span class="unit-name block text-[11px] font-bold"></span>
             <span class="unit-meta block text-[9px]"></span>
+            <span class="unit-level block text-[8px] text-cyan-300"></span>
             <span class="unit-cycles block text-[8px] text-slate-400"></span>
           </button>`).join('');
         }
@@ -2624,6 +2657,8 @@
           tab.querySelector('.unit-name').textContent = `${t.unitLabel(unit.id)}${unit.failed ? ' ⚠' : ''}`;
           tab.querySelector('.unit-meta').textContent = `${t.unitSoh(unit.health)} · ${temp.toFixed(1)}°C`;
           tab.querySelector('.unit-meta').className = `unit-meta block text-[9px] ${healthClass}`;
+          const unitPct = active ? chargeSim.currentPct : (unit.charge?.currentPct ?? 0);
+          tab.querySelector('.unit-level').textContent = t.unitBatteryLevel(unitPct);
           tab.querySelector('.unit-cycles').textContent = t.unitCycles(unit.cycles);
         });
         const addButton = $('addUnitBtn');
@@ -2670,6 +2705,11 @@
         renderUnitBar();
       }
 
+      function updateActiveUnitBatteryReadout() {
+        const level = $('unitTabs')?.querySelector(`[data-unit-id="${unitState.activeId}"] .unit-level`);
+        if (level) level.textContent = i18n[sim.lang].unitBatteryLevel(chargeSim.currentPct);
+      }
+
       function switchUnit(id) {
         const nextUnit = unitState.units.find((unit) => unit.id === id);
         if (!nextUnit || nextUnit.id === unitState.activeId) return;
@@ -2680,6 +2720,7 @@
         if (nextUnit.cooler) Object.assign(coolerSim, cloneState(nextUnit.cooler));
         if (nextUnit.charge) Object.assign(chargeSim, cloneState(nextUnit.charge));
         lastChargeTickMs = performance.now();
+        lastGameBatteryTickMs = performance.now();
         if ($('tempSlider')) $('tempSlider').value = sim.targets[sim.activeMode];
         updateUnitUI();
         applyLanguage(selectedLanguage);
@@ -2705,6 +2746,7 @@
         Object.assign(coolerSim, cloneState(unit.cooler));
         Object.assign(chargeSim, cloneState(unit.charge));
         lastChargeTickMs = performance.now();
+        lastGameBatteryTickMs = performance.now();
         if ($('tempSlider')) $('tempSlider').value = sim.targets[sim.activeMode];
         initSimulationPools();
         applyLanguage(sim.lang);
@@ -2715,6 +2757,7 @@
       const CHARGE_THROTTLE_FULL_C = 46;
       const CHARGE_THERMAL_MIN_MULT = 0.35;
       let lastChargeTickMs = null;
+      let lastGameBatteryTickMs = null;
 
       function applyDictionaryPass(targetLang) {
         if (!document.body) return;
@@ -2975,7 +3018,8 @@
         if ($('chargeTargetMinHint')) $('chargeTargetMinHint').textContent = t.chargeTargetMinHint(Math.min(100, chargeSim.startPct + 1));
 
         if ($('chargeCurrentPctReadout')) $('chargeCurrentPctReadout').textContent = `${chargeSim.currentPct.toFixed(1)}%`;
-        if ($('frontBatPctBadge')) $('frontBatPctBadge').textContent = `${Math.round(chargeSim.currentPct)}%`;
+        if ($('frontBatPctBadge')) $('frontBatPctBadge').textContent = `${chargeSim.currentPct.toFixed(1)}%`;
+        updateActiveUnitBatteryReadout();
         if ($('chargeWindowSpanLabel')) $('chargeWindowSpanLabel').textContent = t.chargeWindowSpan(chargeSim.startPct, chargeSim.targetPct);
         if ($('chargeLiveWattsReadout')) $('chargeLiveWattsReadout').textContent = t.chargeDeliveredLabel(liveWatts);
 
@@ -3103,6 +3147,11 @@
         }
         const rawDtSec = Math.max(0, Math.min(2.0, (nowMs - lastChargeTickMs) / 1000));
         lastChargeTickMs = nowMs;
+        if (lastGameBatteryTickMs === null) {
+          lastGameBatteryTickMs = nowMs;
+        }
+        const gameRawDtSec = Math.max(0, (nowMs - lastGameBatteryTickMs) / 1000);
+        lastGameBatteryTickMs = nowMs;
 
         if (chargeSim.running && sim.gameBatteryDepleted) {
           sim.gameBatteryDepleted = false;
@@ -3112,13 +3161,14 @@
           ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, batTemp)
           : 0;
         const simDt = rawDtSec * chargeSim.speedMult;
+        const gameSimDt = gameRawDtSec * chargeSim.speedMult;
         const pctBeforeCharge = chargeSim.currentPct;
         const gameActive = Boolean(sim.gameProfile) && !sim.gameBatteryDepleted;
         const gameWatts = gameActive ? getGameConsumptionWatts() : 0;
 
-        if (gameActive && rawDtSec > 0) {
+        if (gameActive && gameRawDtSec > 0) {
           const netBatteryWatts = liveWatts - gameWatts;
-          const batteryDeltaPct = ((netBatteryWatts * simDt) / 3600 / BATTERY_CAPACITY_WH) * 100;
+          const batteryDeltaPct = ((netBatteryWatts * gameSimDt) / 3600 / BATTERY_CAPACITY_WH) * 100;
           chargeSim.currentPct = Math.max(0, Math.min(100, chargeSim.currentPct + batteryDeltaPct));
           if (chargeSim.running) chargeSim.elapsedSec += simDt;
 
@@ -3149,7 +3199,7 @@
           const throughputPct = Math.abs(chargeSim.currentPct - pctBeforeCharge);
           unit.cycles += throughputPct / 100;
           unit.health = Math.max(0, unit.health - (throughputPct / 100) * 0.025);
-          const agingSeconds = chargeSim.running || gameActive ? simDt : rawDtSec;
+          const agingSeconds = gameActive ? gameSimDt : chargeSim.running ? simDt : rawDtSec;
           if (sim.temps.battery > 45) {
             unit.timeAbove45Sec += agingSeconds;
             unit.health = Math.max(0, unit.health - agingSeconds * 0.00008);
@@ -3912,7 +3962,7 @@
         ctx.fill();
         ctx.stroke();
 
-        const fillFrac = Math.max(0.03, Math.min(1, chargeSim.currentPct / 100));
+        const fillFrac = Math.max(0, Math.min(1, chargeSim.currentPct / 100));
         const fillH = (cellH - 8) * fillFrac;
         const fillGrad = ctx.createLinearGradient(0, cellY + cellH, 0, cellY);
         if (temp >= 110) {
@@ -4147,6 +4197,8 @@
         if ($('unitComparisonTitle')) $('unitComparisonTitle').textContent = t.unitComparisonTitle;
         if ($('gamePanelTitle')) $('gamePanelTitle').textContent = t.gamePanelTitle;
         if ($('gameSelectLabel')) $('gameSelectLabel').textContent = t.gameSelectLabel;
+        if ($('gameSpeedLabel')) $('gameSpeedLabel').textContent = t.gameSpeedLabel;
+        if ($('gameSpeedControls')) $('gameSpeedControls').setAttribute('aria-label', t.gameSpeedLabel);
         if ($('customGameTitle')) $('customGameTitle').textContent = t.customGameTitle;
         if ($('customGameNameLabel')) $('customGameNameLabel').textContent = t.customGameNameLabel;
         if ($('customGameName')) $('customGameName').placeholder = t.customGameNamePlaceholder;
@@ -4292,10 +4344,11 @@
         if ($('chargeLiveTempsCaption')) $('chargeLiveTempsCaption').textContent = t.chargeLiveTempsCaption;
         if ($('chargeLiveTempsSub')) $('chargeLiveTempsSub').textContent = t.chargeLiveTempsSub;
 
-        const speedBtns = document.querySelectorAll('.charge-speed-btn');
+        const speedBtns = document.querySelectorAll('.speed-scale-btn');
         speedBtns.forEach((btn) => {
           if (btn.dataset.speed === '1') btn.textContent = t.chargeSpeed1x;
         });
+        syncSimulationSpeedButtons();
 
         document.querySelectorAll('.charge-watt-preset').forEach((btn) => {
           const parts = (btn.getAttribute('data-watt-label') || '').split('|');
@@ -4712,17 +4765,9 @@
         if ($('chargeBoost5Btn')) $('chargeBoost5Btn').addEventListener('click', () => applyManualBoost(5));
         if ($('chargeSelfHeatToggleBtn')) $('chargeSelfHeatToggleBtn').addEventListener('click', toggleChargeSelfHeating);
 
-        document.querySelectorAll('.charge-speed-btn').forEach((btn) => {
+        document.querySelectorAll('.speed-scale-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
-            chargeSim.speedMult = parseInt(btn.dataset.speed, 10) || 60;
-            document.querySelectorAll('.charge-speed-btn').forEach((b) => {
-              if (b.dataset.speed === String(chargeSim.speedMult)) {
-                b.className = 'charge-speed-btn px-2.5 py-1.5 rounded-lg font-bold bg-cyan-400 text-slate-950 transition';
-              } else {
-                b.className = 'charge-speed-btn px-2.5 py-1.5 rounded-lg font-bold text-slate-300 hover:text-white transition';
-              }
-            });
-            updateChargingUI(chargeSim.running ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery) : 0);
+            setSimulationSpeed(parseInt(btn.dataset.speed, 10) || 60);
           });
         });
 
