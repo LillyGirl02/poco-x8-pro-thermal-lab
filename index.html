@@ -75,13 +75,8 @@
 
     .poco-back-glass {
       background:
-        radial-gradient(
-          circle at var(--sheen-x) var(--sheen-y),
-          rgba(255, 255, 255, 0.96) 0%,
-          rgba(241, 244, 248, 0.92) 32%,
-          rgba(224, 230, 237, 0.95) 70%,
-          rgba(205, 213, 224, 0.98) 100%
-        );
+        linear-gradient(90deg, rgba(255, 255, 255, 0.98), rgba(241, 243, 246, 0.98) 67%, rgba(232, 235, 239, 0.98) 67.2%, rgba(246, 247, 249, 0.98)),
+        radial-gradient(circle at var(--sheen-x) var(--sheen-y), rgba(255, 255, 255, 0.45), transparent 58%);
       box-shadow:
         inset 0 0 0 1px rgba(255, 255, 255, 0.75),
         inset 0 2px 12px rgba(255, 255, 255, 0.6),
@@ -112,12 +107,11 @@
     }
 
     .camera-pill-island {
-      background: linear-gradient(160deg, rgba(255, 255, 255, 0.78) 0%, rgba(226, 232, 240, 0.58) 100%);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.52) 0%, rgba(226, 232, 240, 0.24) 100%);
       box-shadow:
-        0 4px 12px rgba(15, 23, 42, 0.14),
+        0 3px 8px rgba(15, 23, 42, 0.08),
         inset 0 1px 1.5px rgba(255, 255, 255, 0.95),
-        0 0 0 1px rgba(203, 213, 225, 0.7);
-      backdrop-filter: blur(4px);
+        0 0 0 1px rgba(203, 213, 225, 0.45);
     }
 
     .camera-bezel {
@@ -139,13 +133,63 @@
     }
 
     .camera-led-ring {
-      border: 2.5px solid var(--ring-color);
+      border: 1.5px solid var(--ring-color);
       box-shadow:
-        0 0 10px var(--ring-glow),
-        0 0 22px var(--ring-glow),
-        inset 0 0 8px var(--ring-glow);
-      animation: ringPulse var(--ring-speed) ease-in-out infinite;
+        0 0 4px rgba(255, 59, 31, 0.55),
+        inset 0 0 3px rgba(255, 59, 31, 0.45);
       transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .two-tone-divider {
+      position: absolute;
+      left: 67%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(180deg, transparent, rgba(148, 163, 184, 0.42) 15%, rgba(148, 163, 184, 0.2) 85%, transparent);
+      box-shadow: 1px 0 2px rgba(255, 255, 255, 0.75);
+    }
+
+    .glass-damage-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(126deg, transparent 0 24%, rgba(35, 38, 43, 0.8) 24.2%, rgba(255, 255, 255, 0.92) 24.5%, transparent 25% 100%),
+        linear-gradient(42deg, transparent 0 48%, rgba(35, 38, 43, 0.75) 48.2%, rgba(255, 255, 255, 0.88) 48.5%, transparent 49% 100%),
+        linear-gradient(168deg, transparent 0 66%, rgba(35, 38, 43, 0.72) 66.2%, rgba(255, 255, 255, 0.8) 66.5%, transparent 67% 100%),
+        radial-gradient(ellipse at 54% 40%, rgba(15, 18, 24, 0.68), transparent 68%);
+      transition: opacity 0.4s ease;
+    }
+
+    .smoke-effect {
+      position: absolute;
+      inset: 0;
+      z-index: 24;
+      opacity: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 48% 32%, rgba(80, 84, 92, 0.48), transparent 34%),
+        radial-gradient(ellipse at 60% 48%, rgba(45, 49, 56, 0.36), transparent 46%);
+    }
+
+    .unit-failed .glass-damage-overlay { opacity: 1; }
+    .unit-failed .smoke-effect { opacity: 1; animation: smokeDrift 3s ease-in-out infinite alternate; }
+    .unit-failed .poco-back-glass { filter: brightness(0.58) saturate(0.55); }
+    .unit-failed #chamberStage, .unit-failed #coolerSpecSection { filter: saturate(0.65); }
+
+    @keyframes smokeDrift {
+      from { transform: translateY(3px) scale(0.98); }
+      to { transform: translateY(-10px) scale(1.04); }
+    }
+
+    body.unit-failed #mainWorkspace { pointer-events: none; }
+    body.unit-failed #coolerSpecSection { pointer-events: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .unit-failed .smoke-effect { animation: none; }
     }
 
     .camera-lens-glass {
@@ -397,10 +441,17 @@
         🔇 Áudio Térmico
       </button>
     </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+      <div id="unitTabs" class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Unidades de bateria"></div>
+      <div class="flex items-center gap-2">
+        <button id="addUnitBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-mono-tech font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/35 transition">＋ Nova unidade</button>
+        <button id="destructiveModeBtn" type="button" aria-pressed="false" class="px-3 py-2 rounded-xl text-xs font-mono-tech font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/15 transition">Modo Destrutivo: OFF</button>
+      </div>
+    </div>
   </header>
 
   <!-- Main Workspace Grid -->
-  <main class="max-w-7xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch py-4 relative z-10">
+  <main id="mainWorkspace" class="max-w-7xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch py-4 relative z-10">
 
     <!-- LEFT / CENTER INTERACTIVE HARDWARE STAGE (7 Columns) -->
     <section id="chamberStage" class="phone-stage lg:col-span-7 relative rounded-3xl bg-slate-900/60 border border-white/10 backdrop-blur-md p-4 sm:p-6 flex flex-col justify-between min-h-[600px] sm:min-h-[650px] overflow-hidden shadow-2xl">
@@ -411,6 +462,8 @@
             <span id="stateDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span id="stateLabel">OPERAÇÃO NOMINAL</span>
           </div>
+          <div id="unitFailureAlert" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-40 w-[min(90%,420px)] rounded-2xl bg-red-950/95 border border-red-400/70 px-4 py-3 text-center font-mono-tech text-sm font-extrabold tracking-wider text-red-100 shadow-[0_0_32px_rgba(239,68,68,0.55)]">THERMAL RUNAWAY / BATERIA DANIFICADA</div>
+          <div id="coldBatteryAlert" class="hidden absolute top-[8.5rem] left-1/2 -translate-x-1/2 z-40 rounded-xl bg-sky-950/95 border border-sky-300/60 px-3 py-2 text-center font-mono-tech text-[11px] font-bold text-sky-100 shadow-lg"></div>
 
           <div id="chassisSubControls" class="flex flex-wrap items-center gap-1.5">
             <div class="inline-flex rounded-xl bg-black/50 p-0.5 border border-white/10">
@@ -455,8 +508,8 @@
           <div id="phone3dWrapper" class="phone-3d-wrapper">
 
             <div class="poco-chassis w-[254px] sm:w-[280px] h-[522px] sm:h-[574px] rounded-[38px] p-[5px] relative">
-              <div class="absolute -right-[3px] top-[118px] w-[3px] h-[70px] rounded-r bg-gradient-to-b from-slate-200 via-slate-400 to-slate-300 shadow pointer-events-none"></div>
-              <div class="absolute -right-[3px] top-[208px] w-[3px] h-[40px] rounded-r bg-gradient-to-b from-slate-200 via-slate-400 to-slate-300 shadow pointer-events-none"></div>
+              <div class="absolute -left-[4px] top-[118px] w-[4px] h-[58px] rounded-l bg-gradient-to-b from-slate-100 via-slate-400 to-slate-200 shadow pointer-events-none"></div>
+              <div class="absolute -left-[4px] top-[190px] w-[4px] h-[38px] rounded-l bg-gradient-to-b from-red-300 via-red-600 to-red-400 shadow-[0_0_6px_rgba(239,68,68,0.5)] pointer-events-none"></div>
 
               <div class="antenna-band absolute top-[46px] left-0 w-[5px] h-[2px] pointer-events-none"></div>
               <div class="antenna-band absolute top-[46px] right-0 w-[5px] h-[2px] pointer-events-none"></div>
@@ -466,6 +519,9 @@
               <!-- MODE 1A: CHASSIS REAR -->
               <div id="viewChassisBack" class="poco-back-glass w-full h-full rounded-[33px] relative flex flex-col justify-between p-5">
                 <div class="matte-grain absolute inset-0 pointer-events-none"></div>
+                <div class="two-tone-divider pointer-events-none"></div>
+                <div id="glassDamageOverlay" class="glass-damage-overlay rounded-[33px]"></div>
+                <div id="smokeEffect" class="smoke-effect rounded-[33px]"></div>
                 <div id="socHeatGlow" class="soc-heat-glow absolute inset-0 pointer-events-none"></div>
                 <div id="socIncandescentCore" class="soc-incandescent-core absolute inset-0 pointer-events-none"></div>
 
@@ -503,16 +559,6 @@
 
                 <div class="relative z-10 pb-2 pl-2 flex items-end pointer-events-none">
                   <div class="flex flex-col items-center gap-3 text-slate-500/75 select-none">
-                    <div class="text-[5.5px] font-mono-tech tracking-tight text-slate-400 leading-tight" style="writing-mode: vertical-rl; transform: rotate(180deg);">
-                      Xiaomi Communications Co., Ltd.<br/>
-                      Model: 2511FPC34G • IP68/IP69K
-                    </div>
-                    <div class="flex flex-col items-center gap-1.5 opacity-70" style="transform: rotate(-90deg);">
-                      <span class="text-[9px] font-bold tracking-tighter text-slate-500">CE</span>
-                      <svg class="w-3 h-3 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14M4 4l16 16M20 4L4 20"/>
-                      </svg>
-                    </div>
                     <div class="font-extrabold tracking-[0.14em] text-base sm:text-lg text-slate-600/85" style="writing-mode: vertical-rl; transform: rotate(180deg);">
                       POCO
                     </div>
@@ -1454,6 +1500,17 @@
           legendChassis: 'Carcaça',
           legendSoc: 'SoC 8500-Ultra',
           legendBat: 'Bateria 6500mAh',
+          unitTabsLabel: 'Unidades de bateria',
+          unitLabel: (number) => `Unidade #${number}`,
+          unitAdd: '＋ Nova unidade',
+          unitSoh: (health) => `SOH ${health.toFixed(1)}%`,
+          unitCycles: (cycles) => `${cycles.toFixed(1)} ciclos`,
+          destructiveOn: 'Modo Destrutivo: ON',
+          destructiveOff: 'Modo Destrutivo: OFF',
+          unitFailed: 'THERMAL RUNAWAY / BATERIA DANIFICADA',
+          unitFailedState: 'BATERIA DANIFICADA',
+          coldBatteryAlert: (temp) => `ALERTA: célula abaixo de 0°C (${temp.toFixed(1)}°C) • CARGA BLOQUEADA`,
+          chargeNoteColdBlocked: (temp) => `Carga bloqueada: a célula está abaixo de 0°C (${temp.toFixed(1)}°C). Aqueça a bateria antes de carregar.`,
           coolerBadge: 'COOLER TÉRMICO EXTERNO • 5W A 35W',
           coolerTitle: '❄️ Controle de Cooler Externo (5W–35W)',
           coolerOn: '🌀 Cooler: LIGADO',
@@ -1637,6 +1694,17 @@
           legendChassis: 'Chassis',
           legendSoc: 'SoC 8500-Ultra',
           legendBat: '6500mAh Battery',
+          unitTabsLabel: 'Battery units',
+          unitLabel: (number) => `Unit #${number}`,
+          unitAdd: '＋ New unit',
+          unitSoh: (health) => `SOH ${health.toFixed(1)}%`,
+          unitCycles: (cycles) => `${cycles.toFixed(1)} cycles`,
+          destructiveOn: 'Destructive Mode: ON',
+          destructiveOff: 'Destructive Mode: OFF',
+          unitFailed: 'THERMAL RUNAWAY / BATTERY DAMAGED',
+          unitFailedState: 'BATTERY DAMAGED',
+          coldBatteryAlert: (temp) => `ALERT: cell below 0°C (${temp.toFixed(1)}°C) • CHARGING BLOCKED`,
+          chargeNoteColdBlocked: (temp) => `Charging blocked: the cell is below 0°C (${temp.toFixed(1)}°C). Warm the battery before charging.`,
           coolerBadge: 'EXTERNAL THERMAL COOLER • 5W TO 35W',
           coolerTitle: '❄️ External Cooler Control (5W–35W)',
           coolerOn: '🌀 Cooler: ON',
@@ -2124,6 +2192,137 @@
         inspectedId: 'sched_eas_tuned'
       };
 
+      const unitState = {
+        units: [{ id: 1, health: 100, cycles: 0, timeAbove45Sec: 0, failed: false }],
+        activeId: 1,
+        destructiveMode: false
+      };
+      let unitUiRefreshSec = 0;
+
+      function cloneState(value) {
+        return JSON.parse(JSON.stringify(value));
+      }
+
+      function getActiveUnit() {
+        return unitState.units.find((unit) => unit.id === unitState.activeId);
+      }
+
+      function saveActiveUnit() {
+        const unit = getActiveUnit();
+        if (!unit) return;
+        unit.sim = cloneState(sim);
+        unit.cooler = cloneState(coolerSim);
+        unit.charge = cloneState(chargeSim);
+      }
+
+      function renderUnitBar() {
+        const tabs = $('unitTabs');
+        const t = i18n[sim.lang];
+        if (!tabs) return;
+        tabs.setAttribute('aria-label', t.unitTabsLabel);
+        if (tabs.querySelectorAll('.unit-tab').length !== unitState.units.length) {
+          tabs.innerHTML = unitState.units.map((unit) => `<button type="button" class="unit-tab min-w-[112px] px-2.5 py-1.5 rounded-xl border text-left font-mono-tech transition" data-unit-id="${unit.id}" role="tab" aria-selected="false">
+            <span class="unit-name block text-[11px] font-bold"></span>
+            <span class="unit-meta block text-[9px]"></span>
+            <span class="unit-cycles block text-[8px] text-slate-400"></span>
+          </button>`).join('');
+        }
+        unitState.units.forEach((unit) => {
+          const tab = tabs.querySelector(`[data-unit-id="${unit.id}"]`);
+          if (!tab) return;
+          const active = unit.id === unitState.activeId;
+          const temp = active ? sim.temps.battery : (unit.sim ? unit.sim.temps.battery : 25.5);
+          const healthClass = unit.health < 30 ? 'text-rose-300' : 'text-emerald-300';
+          tab.className = `unit-tab min-w-[112px] px-2.5 py-1.5 rounded-xl border text-left font-mono-tech transition ${active ? 'bg-sky-500/20 border-sky-300/50 text-white' : 'bg-slate-900/80 border-white/10 text-slate-300 hover:bg-slate-800'}`;
+          tab.setAttribute('aria-selected', String(active));
+          tab.querySelector('.unit-name').textContent = `${t.unitLabel(unit.id)}${unit.failed ? ' ⚠' : ''}`;
+          tab.querySelector('.unit-meta').textContent = `${t.unitSoh(unit.health)} · ${temp.toFixed(1)}°C`;
+          tab.querySelector('.unit-meta').className = `unit-meta block text-[9px] ${healthClass}`;
+          tab.querySelector('.unit-cycles').textContent = t.unitCycles(unit.cycles);
+        });
+        const addButton = $('addUnitBtn');
+        if (addButton) addButton.textContent = t.unitAdd;
+        const destructiveButton = $('destructiveModeBtn');
+        if (destructiveButton) {
+          destructiveButton.textContent = unitState.destructiveMode ? t.destructiveOn : t.destructiveOff;
+          destructiveButton.setAttribute('aria-pressed', String(unitState.destructiveMode));
+          destructiveButton.className = unitState.destructiveMode
+            ? 'px-3 py-2 rounded-xl text-xs font-mono-tech font-bold bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/45 transition'
+            : 'px-3 py-2 rounded-xl text-xs font-mono-tech font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/15 transition';
+        }
+      }
+
+      function updateUnitFailureState() {
+        const unit = getActiveUnit();
+        if (!unit) return;
+        if (unitState.destructiveMode && !unit.failed && (unit.health < 15 || sim.temps.battery > 90)) {
+          unit.failed = true;
+          chargeSim.running = false;
+        }
+        const failed = unit.failed;
+        document.body.classList.toggle('unit-failed', failed);
+        const main = $('mainWorkspace');
+        const coolerSection = $('coolerSpecSection');
+        if (main) main.inert = failed;
+        if (coolerSection) coolerSection.inert = failed;
+        const alert = $('unitFailureAlert');
+        if (alert) {
+          alert.textContent = i18n[sim.lang].unitFailed;
+          alert.classList.toggle('hidden', !failed);
+        }
+        const coldAlert = $('coldBatteryAlert');
+        if (coldAlert) {
+          const cold = !failed && sim.temps.battery < 0;
+          coldAlert.textContent = cold ? i18n[sim.lang].coldBatteryAlert(sim.temps.battery) : '';
+          coldAlert.classList.toggle('hidden', !cold);
+        }
+      }
+
+      function updateUnitUI() {
+        updateUnitFailureState();
+        renderUnitBar();
+      }
+
+      function switchUnit(id) {
+        const nextUnit = unitState.units.find((unit) => unit.id === id);
+        if (!nextUnit || nextUnit.id === unitState.activeId) return;
+        const selectedLanguage = currentLabLang;
+        saveActiveUnit();
+        unitState.activeId = nextUnit.id;
+        if (nextUnit.sim) Object.assign(sim, cloneState(nextUnit.sim));
+        if (nextUnit.cooler) Object.assign(coolerSim, cloneState(nextUnit.cooler));
+        if (nextUnit.charge) Object.assign(chargeSim, cloneState(nextUnit.charge));
+        lastChargeTickMs = performance.now();
+        if ($('tempSlider')) $('tempSlider').value = sim.targets[sim.activeMode];
+        updateUnitUI();
+        applyLanguage(selectedLanguage);
+      }
+
+      function createUnit() {
+        saveActiveUnit();
+        const id = Math.max(...unitState.units.map((unit) => unit.id)) + 1;
+        const unit = { id, health: 100, cycles: 0, timeAbove45Sec: 0, failed: false };
+        unit.sim = cloneState(sim);
+        unit.sim.ambientBase = { chassis: 25, processor: 27.5, battery: 25.5 };
+        unit.sim.chargeHeatRise = { chassis: 0, processor: 0, battery: 0 };
+        unit.sim.temps = { chassis: 25, processor: 27.5, battery: 25.5 };
+        unit.sim.targets = { chassis: 25, processor: 27.5, battery: 25.5 };
+        unit.sim.sessionPeakBatTemp = 25.5;
+        unit.sim.history = [];
+        unit.cooler = cloneState(coolerSim);
+        unit.cooler.pullOffset = { chassis: 0, processor: 0, battery: 0 };
+        unit.charge = { ...cloneState(chargeSim), running: true, startPct: 0, targetPct: 100, currentPct: 0, elapsedSec: 0 };
+        unitState.units.push(unit);
+        unitState.activeId = id;
+        Object.assign(sim, cloneState(unit.sim));
+        Object.assign(coolerSim, cloneState(unit.cooler));
+        Object.assign(chargeSim, cloneState(unit.charge));
+        lastChargeTickMs = performance.now();
+        if ($('tempSlider')) $('tempSlider').value = sim.targets[sim.activeMode];
+        initSimulationPools();
+        applyLanguage(sim.lang);
+      }
+
       const BATTERY_CAPACITY_WH = (6500 / 1000) * 3.85;
       const CHARGE_THROTTLE_START_C = 45;
       const CHARGE_THROTTLE_FULL_C = 46;
@@ -2174,7 +2373,21 @@
       function getCoolerExtractionCelsius() {
         if (!coolerSim.enabled) return 0;
         const w = Math.max(5, Math.min(35, coolerSim.watts));
-        return 4.5 + ((w - 5) / 30) * 18.0;
+        return Math.max(2.5, Math.min(10, 2.5 + ((w - 5) / 30) * 7.5));
+      }
+
+      function getUncooledBatteryEquilibrium(ambientC) {
+        const calibration = [[-30, 7.8], [30, 43], [35, 45], [38, 47], [40, 49]];
+        if (ambientC < -30) return 7.8 + ((ambientC + 30) / 70) * 42.8;
+        for (let index = 1; index < calibration.length; index += 1) {
+          const [upperAmbient, upperTemp] = calibration[index];
+          const [lowerAmbient, lowerTemp] = calibration[index - 1];
+          if (ambientC <= upperAmbient) {
+            const progress = (ambientC - lowerAmbient) / (upperAmbient - lowerAmbient);
+            return lowerTemp + (upperTemp - lowerTemp) * progress;
+          }
+        }
+        return 49 + (ambientC - 40);
       }
 
       function getCoolerFloorTemp(subsystemKey) {
@@ -2194,7 +2407,7 @@
           const floorTemp = getCoolerFloorTemp(key);
           let desiredPull = coolerSim.enabled ? -getCoolerExtractionCelsius() : 0;
 
-          if (coolerSim.enabled) {
+          if (coolerSim.enabled && key !== 'battery') {
             const projected = sim.ambientBase[key] + desiredPull;
             if (projected < floorTemp) {
               desiredPull = Math.min(0, floorTemp - sim.ambientBase[key]);
@@ -2210,7 +2423,7 @@
 
       function getEffectiveChargeWattsAtPct(pct, requestedWatts, batTemp) {
         if (pct >= 100) return 0;
-        if (batTemp <= -20 || batTemp >= 95) return 0;
+        if (batTemp < 0 || batTemp >= 95) return 0;
 
         let profileWatts = Number(requestedWatts) || 100;
         if (profileWatts > 100) {
@@ -2227,6 +2440,8 @@
           profileWatts *= taperFactor;
         }
 
+        const unit = getActiveUnit();
+        if (unit) profileWatts *= 1 / (1 + Math.max(0, 100 - unit.health) / 85);
         let thermalMult = 1.0;
         if (batTemp < 15) {
           thermalMult = Math.max(0.25, (batTemp + 20) / 35);
@@ -2271,13 +2486,19 @@
       function applyChargingThermalStep(simDtSec, liveWatts) {
         if (simDtSec <= 0) return;
 
-        const maxAllowedRise = Math.max(2.5, Math.min(16.0, (liveWatts / 100) * 15.0));
+        const desiredBatteryTemp = getUncooledBatteryEquilibrium(sim.ambientBase.chassis);
+        const desiredRise = desiredBatteryTemp - sim.ambientBase.battery;
+        const maxAllowedRise = Math.max(2.5, desiredRise);
         const coolerFactor = coolerSim.enabled ? 1 + ((coolerSim.watts - 5) / 30) * 0.65 : 1.0;
 
-        if (sim.chargeHeatEnabled && chargeSim.running && liveWatts > 0) {
-          const heatGenWatts = liveWatts * (0.045 + (liveWatts / 100) * 0.075);
+        if (sim.chargeHeatEnabled && chargeSim.running) {
+          const unit = getActiveUnit();
+          const resistanceFactor = unit ? 1 + Math.max(0, 100 - unit.health) / 85 : 1;
+          const heatGenWatts = liveWatts > 0
+            ? liveWatts * (0.045 + (liveWatts / 100) * 0.075) * resistanceFactor
+            : 0;
           const currentRise = sim.chargeHeatRise.battery;
-          const steadyTargetRise = maxAllowedRise / coolerFactor;
+          const steadyTargetRise = Math.max(-150, desiredRise);
           const dissipatedW = Math.max(0.2, (currentRise / Math.max(1, steadyTargetRise)) * heatGenWatts * coolerFactor);
 
           sim.lastGeneratedHeatWatts = heatGenWatts;
@@ -2285,7 +2506,7 @@
 
           const tauSec = 420;
           const alpha = 1 - Math.exp(-simDtSec / tauSec);
-          sim.chargeHeatRise.battery = Math.min(maxAllowedRise, Math.max(0, currentRise + (steadyTargetRise - currentRise) * alpha));
+          sim.chargeHeatRise.battery = Math.min(maxAllowedRise, Math.max(-150, currentRise + (steadyTargetRise - currentRise) * alpha));
         } else {
           const currentRise = sim.chargeHeatRise.battery;
           sim.lastGeneratedHeatWatts = 0;
@@ -2408,7 +2629,9 @@
         }
 
         if (noteEl) {
-          if (liveWatts === 0 && (batTemp <= -20 || batTemp >= 95)) {
+          if (liveWatts === 0 && batTemp < 0) {
+            noteEl.textContent = t.chargeNoteColdBlocked(batTemp);
+          } else if (liveWatts === 0 && batTemp >= 95) {
             noteEl.textContent = t.chargeNoteBlocked(batTemp);
           } else if (chargeSim.currentPct >= 80) {
             noteEl.textContent = t.chargeNoteTapering(liveWatts, sim.lastDissipatedWatts, sim.lastGeneratedHeatWatts);
@@ -2440,6 +2663,7 @@
           : 0;
 
         const simDt = rawDtSec * chargeSim.speedMult;
+        const pctBeforeCharge = chargeSim.currentPct;
 
         if (chargeSim.running && chargeSim.currentPct < chargeSim.targetPct && rawDtSec > 0) {
           chargeSim.elapsedSec += simDt;
@@ -2453,6 +2677,18 @@
           if (chargeSim.currentPct >= chargeSim.targetPct) {
             chargeSim.currentPct = chargeSim.targetPct;
             chargeSim.running = false;
+          }
+        }
+
+        const unit = getActiveUnit();
+        if (unit) {
+          const chargedPct = Math.max(0, chargeSim.currentPct - pctBeforeCharge);
+          unit.cycles += chargedPct / 100;
+          unit.health = Math.max(0, unit.health - (chargedPct / 100) * 0.025);
+          const agingSeconds = chargeSim.running ? simDt : rawDtSec;
+          if (sim.temps.battery > 45) {
+            unit.timeAbove45Sec += agingSeconds;
+            unit.health = Math.max(0, unit.health - agingSeconds * 0.00008);
           }
         }
 
@@ -2693,7 +2929,10 @@
 
         const rpm = coolerSim.enabled ? Math.round(2400 + ((coolerSim.watts - 5) / 30) * 4100) : 0;
         const extract = getCoolerExtractionCelsius();
-        const floorC = getCoolerFloorTemp(sim.activeMode);
+        const thermalBaseline = sim.activeMode === 'battery' && sim.chargeHeatEnabled && chargeSim.running
+          ? getUncooledBatteryEquilibrium(sim.ambientBase.chassis)
+          : sim.ambientBase[sim.activeMode];
+        const floorC = Math.max(-100, Math.min(150, thermalBaseline - extract));
         const dba = coolerSim.enabled ? Math.round(24 + ((coolerSim.watts - 5) / 30) * 19) : 0;
 
         if ($('coolerRpmVal')) $('coolerRpmVal').textContent = `${rpm.toLocaleString()} RPM`;
@@ -2747,7 +2986,11 @@
         const stateDot = $('stateDot');
         const stateLabel = $('stateLabel');
         if (statePill && stateDot && stateLabel) {
-          if (activeT <= -45) {
+          if (getActiveUnit() && getActiveUnit().failed) {
+            stateLabel.textContent = t.unitFailedState;
+            statePill.className = 'px-3 py-1.5 rounded-full text-xs font-mono-tech font-semibold bg-red-700/35 text-red-100 border border-red-400/70 inline-flex items-center gap-2 transition-colors w-fit';
+            stateDot.className = 'w-2 h-2 rounded-full bg-red-400 animate-pulse';
+          } else if (activeT <= -45) {
             stateLabel.textContent = t.stateCryo;
             statePill.className = 'px-3 py-1.5 rounded-full text-xs font-mono-tech font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/40 inline-flex items-center gap-2 transition-colors w-fit';
             stateDot.className = 'w-2 h-2 rounded-full bg-blue-300';
@@ -3576,6 +3819,7 @@
         updateCoolerUI();
         updateAllTelemetry();
         updateChargingUI(chargeSim.running ? getEffectiveChargeWattsAtPct(chargeSim.currentPct, chargeSim.watts, sim.temps.battery) : 0);
+        updateUnitUI();
         applyDictionaryPass(sim.lang);
       }
 
@@ -3768,6 +4012,20 @@
         document.querySelectorAll('.lang-btn').forEach((btn) => {
           btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
         });
+
+        if ($('unitTabs')) {
+          $('unitTabs').addEventListener('click', (event) => {
+            const tab = event.target.closest('[data-unit-id]');
+            if (tab) switchUnit(Number(tab.dataset.unitId));
+          });
+        }
+        if ($('addUnitBtn')) $('addUnitBtn').addEventListener('click', createUnit);
+        if ($('destructiveModeBtn')) {
+          $('destructiveModeBtn').addEventListener('click', () => {
+            unitState.destructiveMode = !unitState.destructiveMode;
+            updateUnitUI();
+          });
+        }
 
         if ($('weatherCitySearch')) {
           $('weatherCitySearch').addEventListener('input', (event) => {
@@ -4089,6 +4347,12 @@
           sim.temps[k] += (sim.targets[k] - sim.temps[k]) * alpha;
         });
 
+        updateUnitFailureState();
+        unitUiRefreshSec += dt;
+        if (unitUiRefreshSec >= 0.5) {
+          unitUiRefreshSec = 0;
+          renderUnitBar();
+        }
         updateAllTelemetry();
         updateCoolerUI();
 
