@@ -13,6 +13,10 @@ Interactive thermal physics, 100W Si/C charging, external cooler, and root/kerne
 * **External Cooler Control (5W–35W):** Test active heat extraction with fan RPM, cooling delta, and noise metrics.
 * **Interactive Root & Kernel Lab:** Explore the impact of KernelSU / KSU Next (SUSFS), Magisk, EAS scheduler tweaks, and Mali-G720 GPU profiles on performance and heat.
 * **Bilingual & Audio Feedback:** Full support for English (EN) and Portuguese (PT-BR).
+* **Game & SoC Load Testing / Testes de Carga em Jogos e SoC:** Popular game presets plus custom FPS/graphics-weight profiles that add modeled SoC/GPU power and heat.
+* **Scientific Telemetry Export / Exportação de Telemetria:** Download active-unit thermal history as CSV, including weather, temperatures, charge/Joule power, FPS, and SOH.
+* **3D Chassis Finishes / Acabamentos do Chassi 3D:** White Two-Tone, Carbon Black, and POCO Yellow.
+* **Unit Comparison / Comparativo entre Unidades:** Side-by-side game, battery/SoC temperatures, FPS, and SOH for the first two units.
 
 ---
 
