@@ -2,6 +2,10 @@
 
 Interactive thermal physics, 100W Si/C charging, external cooler, and root/kernel telemetry simulator for the **POCO X8 Pro**.
 
+**Software platform shown in the lab:** HyperOS 4 based on Android 17, with an updated Linux GKI 6.6 kernel.
+
+**Plataforma de software exibida no laboratório:** HyperOS 4 baseado no Android 17, com kernel Linux GKI 6.6 atualizado.
+
 ### 🚀 [Access Live Simulator / Acessar Simulador Online](https://lillygirl02.github.io/poco-x8-pro-thermal-lab/)
 
 ---
