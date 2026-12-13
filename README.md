@@ -2,13 +2,13 @@
 
 Interactive thermal physics, 100W Si/C charging, external cooler, and root/kernel telemetry simulator for the **POCO X8 Pro**.
 
-### 🚀 [Access Live Simulator / Acessar Simulador Online](https://github.io)
+### 🚀 [Access Live Simulator / Acessar Simulador Online](https://lillygirl02.github.io/poco-x8-pro-thermal-lab/)
 
 ---
 
 ### ✨ Key Features / Principais Recursos
 
-* **Extreme Thermal Physics (-100°C to +150°C):** Simulate cryogenic states, ambient weather from real cities worldwide, 120FPS gaming, and thermal runaway.
+* **Extreme Thermal Physics (-100°C to +150°C):** Simulate cryogenic states, FLIR thermal imaging, ambient weather from real cities worldwide, 120FPS gaming, and thermal runaway.
 * **6,500 mAh Silicon-Carbon (10% Si/C) & 100W HyperCharge:** Real-time or accelerated (up to 900x) charging simulation with ESR, cell swelling telemetry, and >80% tapering.
 * **External Cooler Control (5W–35W):** Test active heat extraction with fan RPM, cooling delta, and noise metrics.
 * **Interactive Root & Kernel Lab:** Explore the impact of KernelSU / KSU Next (SUSFS), Magisk, EAS scheduler tweaks, and Mali-G720 GPU profiles on performance and heat.
