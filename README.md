@@ -18,6 +18,7 @@ Interactive thermal physics, 100W Si/C charging, external cooler, and root/kerne
 * **Interactive Root & Kernel Lab:** Explore the impact of KernelSU / KSU Next (SUSFS), Magisk, EAS scheduler tweaks, and Mali-G720 GPU profiles on performance and heat.
 * **Bilingual & Audio Feedback:** Full support for English (EN) and Portuguese (PT-BR).
 * **Game & SoC Load Testing / Testes de Carga em Jogos e SoC:** Popular game presets plus custom FPS/graphics-weight profiles that add modeled SoC/GPU power and heat.
+* **Real-Time Game Heating & Dynamic FPS / Aquecimento dos Jogos em Tempo Real & FPS Dinâmico:** Active games progressively raise SoC, battery, and chassis temperatures; SoC/battery thermal thresholds dynamically throttle FPS, while the external cooler can reduce heat and recover FPS. Jogos ativos elevam progressivamente as temperaturas do SoC, da bateria e da carcaça; os limites térmicos reduzem dinamicamente o FPS e o cooler externo pode recuperar o desempenho.
 * **Scientific Telemetry Export / Exportação de Telemetria:** Download active-unit thermal history as CSV, including weather, temperatures, charge/Joule power, FPS, and SOH.
 * **3D Chassis Finishes / Acabamentos do Chassi 3D:** White Two-Tone, Carbon Black, and POCO Yellow.
 * **Unit Comparison / Comparativo entre Unidades:** Side-by-side game, battery/SoC temperatures, FPS, and SOH for the first two units.
