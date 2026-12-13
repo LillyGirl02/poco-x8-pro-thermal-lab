@@ -200,6 +200,17 @@
       transition: opacity 0.3s ease;
     }
 
+    .condensation-overlay {
+      background:
+        radial-gradient(ellipse at 30% 28%, rgba(255, 255, 255, 0.72) 0 1px, transparent 2px),
+        radial-gradient(ellipse at 72% 66%, rgba(186, 230, 253, 0.58) 0 1.5px, transparent 3px),
+        linear-gradient(135deg, rgba(186, 230, 253, 0.16), rgba(255, 255, 255, 0.06) 45%, rgba(125, 211, 252, 0.2));
+      background-size: 34px 42px, 51px 58px, 100% 100%;
+      opacity: var(--condensation-opacity, 0);
+      mix-blend-mode: screen;
+      transition: opacity 0.3s ease;
+    }
+
     .flir-overlay {
       opacity: var(--flir-opacity);
       transition: opacity 0.3s ease;
@@ -510,6 +521,7 @@
 
                 <canvas id="deviceSurfaceCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
                 <div id="frostOverlay" class="frost-overlay absolute inset-0 pointer-events-none z-20"></div>
+                <div id="condensationOverlay" class="condensation-overlay absolute inset-0 pointer-events-none z-20"></div>
 
                 <div id="flirOverlay" class="flir-overlay absolute inset-0 pointer-events-none z-30 flex flex-col justify-between p-4"
                      style="background: radial-gradient(ellipse 65% 42% at 52% 28%, #ffffff 0%, #fef08a 18%, #f97316 42%, #dc2626 65%, #7e22ce 85%, #1e1b4b 100%);">
@@ -637,6 +649,7 @@
             <option value="">Digite uma cidade para buscar</option>
           </select>
           <p id="weatherStatus" role="status" aria-live="polite" class="text-[10px] text-slate-400 mt-2">A temperatura e a umidade locais serão aplicadas ao simulador.</p>
+          <p id="dewPointAlert" role="alert" aria-live="assertive" class="hidden text-[10px] text-cyan-200 mt-2"></p>
         </div>
 
         <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -1414,7 +1427,14 @@
           weatherNoCities: 'Nenhuma cidade encontrada. Tente outro nome.',
           weatherChooseCity: 'Selecione uma cidade para buscar o clima atual.',
           weatherLoading: (city) => `Buscando clima atual de ${city}…`,
-          weatherLoaded: (city, temperature, humidity) => `${city}: ${temperature.toFixed(1)}°C • Umidade relativa: ${humidity}% (aplicado ao simulador)`,
+          weatherLoaded: (city, temperature, humidity, dewPoint) => `${city}: ${temperature.toFixed(1)}°C • Umidade relativa: ${humidity}% • Ponto de orvalho: ${dewPoint === null ? 'indisponível' : `${dewPoint.toFixed(1)}°C`} (aplicado ao simulador)`,
+          dewPointLabel: 'Ponto de orvalho',
+          dewPointAlert: (temperature, dewPoint, city) => `ALERTA DE CONDENSAÇÃO — Carcaça a ${temperature.toFixed(1)}°C, abaixo do ponto de orvalho de ${dewPoint.toFixed(1)}°C em ${city}.`,
+          condensationAlertTitle: '💧 ALERTA DE CONDENSAÇÃO',
+          condensationAlertDesc: (dewPoint) => `A carcaça está abaixo do ponto de orvalho (${dewPoint.toFixed(1)}°C); há risco de umidade superficial.`,
+          condensationLabel: 'Condensação',
+          condensationActive: 'Condensação ativa • abaixo do ponto de orvalho',
+          noCondensation: 'Sem condensação',
           weatherError: 'Não foi possível obter o clima. Verifique a conexão e tente novamente.',
           miniChassis: 'CARCAÇA',
           miniSoc: 'SoC DIE',
@@ -1489,7 +1509,7 @@
           rootCopyManualMsg: '• Selecione o texto no terminal para copiar manualmente.',
           rootEmptyConsole: (backendLabel) => `# POCO X8 Pro (Dimensity 8500-Ultra • HyperOS / Android 16)\n# Backend: ${backendLabel}\n# Nenhuma modificação root ativa no momento. Sistema em estado limpo.`,
           chargeBadge: 'simulador de recarga em tempo real • 6.500 mAh si/c',
-          chargeSubBadge: '5W → 120W • TAPERING >80% • IMPACTO TÉRMICO',
+          chargeSubBadge: '5W → 120W • TAPERING >80% • THROTTLING >45°C (ALVO ~46°C)',
           chargeTitle: 'Simulador Interativo de Carregamento & Tempo Real',
           chargeDesc: 'Escolha a potência em Watts (5W a 120W), a porcentagem inicial e a porcentagem alvo, veja a estimativa até 100% e acompanhe a progressão real ou acelerada.',
           chargePauseBtn: '⏸ Pausar Carga',
@@ -1590,7 +1610,14 @@
           weatherNoCities: 'No cities found. Try another name.',
           weatherChooseCity: 'Select a city to fetch current weather.',
           weatherLoading: (city) => `Fetching current weather for ${city}…`,
-          weatherLoaded: (city, temperature, humidity) => `${city}: ${temperature.toFixed(1)}°C • Relative humidity: ${humidity}% (applied to simulator)`,
+          weatherLoaded: (city, temperature, humidity, dewPoint) => `${city}: ${temperature.toFixed(1)}°C • Relative humidity: ${humidity}% • Dew point: ${dewPoint === null ? 'unavailable' : `${dewPoint.toFixed(1)}°C`} (applied to simulator)`,
+          dewPointLabel: 'Dew point',
+          dewPointAlert: (temperature, dewPoint, city) => `CONDENSATION ALERT — Chassis at ${temperature.toFixed(1)}°C, below the ${dewPoint.toFixed(1)}°C dew point in ${city}.`,
+          condensationAlertTitle: '💧 CONDENSATION ALERT',
+          condensationAlertDesc: (dewPoint) => `The chassis is below the dew point (${dewPoint.toFixed(1)}°C); surface moisture may form.`,
+          condensationLabel: 'Condensation',
+          condensationActive: 'Condensation active • below dew point',
+          noCondensation: 'No condensation',
           weatherError: 'Could not retrieve weather. Check your connection and try again.',
           miniChassis: 'CHASSIS',
           miniSoc: 'SoC DIE',
@@ -1665,7 +1692,7 @@
           rootCopyManualMsg: '• Select text in the console to copy manually.',
           rootEmptyConsole: (backendLabel) => `# POCO X8 Pro (Dimensity 8500-Ultra • HyperOS / Android 16)\n# Backend: ${backendLabel}\n# No active root modifications. System in clean state.`,
           chargeBadge: 'real-time charging simulator • 6,500 mAh si/c',
-          chargeSubBadge: '5W → 120W • TAPERING >80% • THERMAL IMPACT',
+          chargeSubBadge: '5W → 120W • TAPERING >80% • THROTTLING >45°C (~46°C TARGET)',
           chargeTitle: 'Interactive Real-Time Charging Simulator',
           chargeDesc: 'Set charger wattage (5W to 120W), start percentage, and target percentage, inspect estimated time to 100%, and watch real-time or accelerated progression.',
           chargePauseBtn: '⏸ Pause Charge',
@@ -1929,6 +1956,7 @@
         chargeHeatEnabled: true,
         ambientBase: { chassis: 25.0, processor: 27.5, battery: 25.5 },
         ambientHumidity: null,
+        dewPoint: null,
         weatherCity: null,
         chargeHeatRise: { chassis: 0, processor: 0, battery: 0 },
         lastGeneratedHeatWatts: 0,
@@ -1958,6 +1986,25 @@
       let weatherCities = [];
       let weatherStatusState = { type: 'hint' };
 
+      function calculateDewPointCelsius(temperature, humidity) {
+        if (!Number.isFinite(temperature) || !Number.isFinite(humidity) || humidity <= 0 || humidity > 100) return null;
+        const magnusA = 17.62;
+        const magnusB = 243.12;
+        const gamma = Math.log(humidity / 100) + (magnusA * temperature) / (magnusB + temperature);
+        return (magnusB * gamma) / (magnusA - gamma);
+      }
+
+      function renderDewPointAlert() {
+        const alert = $('dewPointAlert');
+        if (!alert) return;
+        const isCondensing = sim.dewPoint !== null && sim.temps.chassis < sim.dewPoint;
+        alert.classList.toggle('hidden', !isCondensing);
+        const message = isCondensing
+          ? i18n[sim.lang].dewPointAlert(sim.temps.chassis, sim.dewPoint, sim.weatherCity)
+          : '';
+        if (alert.textContent !== message) alert.textContent = message;
+      }
+
       function renderWeatherStatus() {
         const status = $('weatherStatus');
         if (!status) return;
@@ -1969,7 +2016,7 @@
           noCities: () => t.weatherNoCities,
           chooseCity: () => t.weatherChooseCity,
           loading: () => t.weatherLoading(state.city),
-          loaded: () => t.weatherLoaded(state.city, state.temperature, state.humidity),
+          loaded: () => t.weatherLoaded(state.city, state.temperature, state.humidity, state.dewPoint),
           error: () => t.weatherError
         };
         status.textContent = (messages[state.type] || messages.hint)();
@@ -2044,13 +2091,14 @@
           if (controller !== weatherRequestController) return;
           const temperature = data.current && data.current.temperature_2m;
           const humidity = data.current && data.current.relative_humidity_2m;
-          if (!Number.isFinite(temperature) || !Number.isFinite(humidity)) {
+          if (!Number.isFinite(temperature) || !Number.isFinite(humidity) || humidity < 0 || humidity > 100) {
             throw new Error('Weather response is missing current temperature or humidity');
           }
           sim.ambientHumidity = humidity;
+          sim.dewPoint = calculateDewPointCelsius(temperature, humidity);
           sim.weatherCity = cityName;
           setTemperature(temperature);
-          weatherStatusState = { type: 'loaded', city: cityName, temperature, humidity };
+          weatherStatusState = { type: 'loaded', city: cityName, temperature, humidity, dewPoint: sim.dewPoint };
           renderWeatherStatus();
         } catch (error) {
           if (error.name === 'AbortError' || controller !== weatherRequestController) return;
@@ -2077,6 +2125,9 @@
       };
 
       const BATTERY_CAPACITY_WH = (6500 / 1000) * 3.85;
+      const CHARGE_THROTTLE_START_C = 45;
+      const CHARGE_THROTTLE_FULL_C = 46;
+      const CHARGE_THERMAL_MIN_MULT = 0.35;
       let lastChargeTickMs = null;
 
       function applyDictionaryPass(targetLang) {
@@ -2179,8 +2230,9 @@
         let thermalMult = 1.0;
         if (batTemp < 15) {
           thermalMult = Math.max(0.25, (batTemp + 20) / 35);
-        } else if (batTemp > 45) {
-          thermalMult = Math.max(0.35, 1 - (batTemp - 45) / 50);
+        } else if (batTemp > CHARGE_THROTTLE_START_C) {
+          const throttleProgress = Math.min(1, (batTemp - CHARGE_THROTTLE_START_C) / (CHARGE_THROTTLE_FULL_C - CHARGE_THROTTLE_START_C));
+          thermalMult = 1 - throttleProgress * (1 - CHARGE_THERMAL_MIN_MULT);
         }
 
         if (rootState.activeIds.has('charge_cap_67w') && profileWatts > 67) {
@@ -2582,8 +2634,13 @@
         const rootStyle = document.documentElement.style;
         const heatNorm = Math.max(0, Math.min(1, (activeT - 35) / 85));
         const coldNorm = Math.max(0, Math.min(1, (-activeT) / 80));
+        const condensationDelta = sim.dewPoint === null ? 0 : sim.dewPoint - sim.temps.chassis;
+        const condensationOpacity = condensationDelta > 0
+          ? Math.min(0.64, 0.18 + (Math.min(1, condensationDelta / 4) * 0.4))
+          : 0;
 
         rootStyle.setProperty('--hotspot-opacity', (heatNorm * 0.85).toFixed(2));
+        rootStyle.setProperty('--condensation-opacity', condensationOpacity.toFixed(2));
         if ($('socIncandescentCore')) {
           $('socIncandescentCore').style.opacity = activeT > 85 ? Math.min(0.9, (activeT - 85) / 65).toFixed(2) : '0';
         }
@@ -2668,10 +2725,12 @@
         const tC = sim.temps.chassis;
         const tS = sim.temps.processor;
         const tB = sim.temps.battery;
+        const isCondensing = sim.dewPoint !== null && tC < sim.dewPoint;
         const activeT = sim.temps[sim.activeMode];
         const targetT = sim.targets[sim.activeMode];
 
         updateVisualThermalEffects(activeT);
+        renderDewPointAlert();
 
         if ($('sliderTargetReadout')) $('sliderTargetReadout').textContent = `${t.targetPrefix}: ${targetT.toFixed(1)}°C`;
         if ($('miniChassisTemp')) $('miniChassisTemp').textContent = `${tC.toFixed(1)}°C`;
@@ -2716,7 +2775,15 @@
         }
 
         if ($('screenGaugeRing') && $('screenStatusSub') && $('screenAlertBanner')) {
-          if (tC < -15) {
+          if (isCondensing) {
+            $('screenGaugeRing').className = 'w-36 h-36 rounded-full border-4 border-cyan-300 bg-black/60 backdrop-blur-md flex flex-col items-center justify-center shadow-lg transition-colors duration-300';
+            $('screenStatusSub').textContent = t.condensationLabel.toUpperCase();
+            $('screenStatusSub').className = 'text-[10px] font-semibold text-cyan-200 mt-0.5';
+            $('screenAlertBanner').classList.remove('hidden');
+            $('screenAlertBanner').className = 'relative z-20 rounded-xl bg-cyan-700/90 border border-cyan-200/50 p-2.5 text-center shadow-lg pointer-events-none';
+            $('screenAlertTitle').textContent = t.condensationAlertTitle;
+            $('screenAlertDesc').textContent = t.condensationAlertDesc(sim.dewPoint);
+          } else if (tC < -15) {
             $('screenGaugeRing').className = 'w-36 h-36 rounded-full border-4 border-sky-400 bg-black/60 backdrop-blur-md flex flex-col items-center justify-center shadow-lg transition-colors duration-300';
             $('screenStatusSub').textContent = isEn ? 'LOW TEMP' : 'FRIO EXTREMO';
             $('screenStatusSub').className = 'text-[10px] font-semibold text-sky-300 mt-0.5';
@@ -2770,16 +2837,16 @@
           if ($('m1Sub')) $('m1Sub').textContent = Math.abs(tC - 25) > 55 ? (isEn ? 'Thermal Stress' : 'Estresse Térmico') : (isEn ? 'Dimensional Stability' : 'Estabilidade Dimensional');
 
           if ($('m2Label')) $('m2Label').textContent = 'GORILLA GLASS 7i';
-          if ($('m2Val')) $('m2Val').textContent = tC <= 0
-            ? `${tC.toFixed(1)}°C (${isEn ? 'Frost' : 'Geada'})`
-            : tC <= 18
-              ? `${tC.toFixed(1)}°C (${isEn ? 'Dew' : 'Orvalho'})`
+          if ($('m2Val')) $('m2Val').textContent = isCondensing
+            ? `${tC.toFixed(1)}°C (${t.dewPointLabel}: ${sim.dewPoint.toFixed(1)}°C)`
+            : tC <= 0
+              ? `${tC.toFixed(1)}°C (${isEn ? 'Frost' : 'Geada'})`
               : `${tC.toFixed(1)}°C (${isEn ? 'Dry' : 'Seco'})`;
-          if ($('m2Sub')) $('m2Sub').textContent = tC <= 0
-            ? (isEn ? 'Surface Frost' : 'Geada Superficial')
-            : tC <= 18
-              ? (isEn ? 'Condensation Active' : 'Condensação Ativa')
-              : (isEn ? 'No Condensation' : 'Sem Condensação');
+          if ($('m2Sub')) $('m2Sub').textContent = isCondensing
+            ? t.condensationActive
+            : tC <= 0
+              ? (isEn ? 'Surface Frost' : 'Geada Superficial')
+              : t.noCondensation;
 
           if ($('m3Label')) $('m3Label').textContent = isEn ? 'IP68 / IP69K SEALING' : 'VEDAÇÃO IP68 / IP69K';
           if ($('m3Val')) $('m3Val').textContent = `${sealIntegrity.toFixed(1)}%`;
@@ -2817,15 +2884,19 @@
             $('physicsLogBox').textContent = isEn
               ? (tC <= -20
                 ? `Extreme cold (${tC.toFixed(1)}°C): dendritic frost crystallization across Gorilla Glass 7i and aluminum frame contraction.`
-                : tC <= 18
-                  ? `Cooled surface (${tC.toFixed(1)}°C): dew-point micro-droplets forming across the frosted rear glass.`
+                : isCondensing
+                  ? `Cooled surface (${tC.toFixed(1)}°C, dew point ${sim.dewPoint.toFixed(1)}°C): moisture droplets forming across the rear glass.`
+                  : tC <= 0
+                    ? `Cold surface (${tC.toFixed(1)}°C): frost crystals forming across the rear glass.`
                   : tC <= 45
                     ? `Balanced thermal state (${tC.toFixed(1)}°C): camera LED rings at nominal glow and CNC aluminum frame stable.`
                     : `Elevated heat (${tC.toFixed(1)}°C): strong heat rejection through back glass and metal rail; IP68/IP69K seals under thermal load.`)
               : (tC <= -20
                 ? `Frio extremo (${tC.toFixed(1)}°C): cristalização dendrítica de gelo no Gorilla Glass 7i e contração da estrutura de alumínio.`
-                : tC <= 18
-                  ? `Superfície resfriada (${tC.toFixed(1)}°C): microgotículas de ponto de orvalho formando-se no vidro traseiro fosco.`
+                : isCondensing
+                  ? `Superfície resfriada (${tC.toFixed(1)}°C, ponto de orvalho ${sim.dewPoint.toFixed(1)}°C): gotículas de umidade formando-se no vidro traseiro.`
+                  : tC <= 0
+                    ? `Superfície fria (${tC.toFixed(1)}°C): cristais de geada formando-se no vidro traseiro.`
                   : tC <= 45
                     ? `Estado térmico equilibrado (${tC.toFixed(1)}°C): anéis LED das câmeras em brilho nominal e chassis de alumínio estável.`
                     : `Calor elevado (${tC.toFixed(1)}°C): forte dissipação pelo vidro traseiro e moldura metálica; vedações IP68/IP69K sob carga térmica.`);
@@ -2978,7 +3049,7 @@
         }
       }
 
-      function renderChassisSurfaceCanvas(dt, temp) {
+      function renderChassisSurfaceCanvas(dt, temp, isCondensing) {
         const canvas = $('deviceSurfaceCanvas');
         if (!canvas) return;
         const dpr = window.devicePixelRatio || 1;
@@ -2988,10 +3059,10 @@
         if (!ctx || w <= 0 || h <= 0) return;
         ctx.clearRect(0, 0, w, h);
 
-        if (temp > 0 && temp <= 18) {
-          const intensity = 1 - Math.abs(temp - 9) / 10;
-          ctx.fillStyle = `rgba(224, 242, 254, ${Math.max(0.15, intensity * 0.55)})`;
-          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0.2, intensity * 0.65)})`;
+        if (isCondensing) {
+          const intensity = Math.min(1, Math.max(0.15, (sim.dewPoint - temp) / 4));
+          ctx.fillStyle = `rgba(224, 242, 254, ${0.18 + intensity * 0.34})`;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 + intensity * 0.45})`;
           ctx.lineWidth = 0.8;
           sim.droplets.forEach((d) => {
             d.y += d.slideSpeed * dt;
@@ -4037,7 +4108,7 @@
         renderAtmosphere(dt, activeT);
 
         if (sim.activeMode === 'chassis' && sim.chassisSide === 'back') {
-          renderChassisSurfaceCanvas(dt, sim.temps.chassis);
+          renderChassisSurfaceCanvas(dt, sim.temps.chassis, sim.dewPoint !== null && sim.temps.chassis < sim.dewPoint);
         } else if (sim.activeMode === 'processor') {
           renderProcessorCanvas(dt, sim.temps.processor, nowMs / 1000);
         } else if (sim.activeMode === 'battery') {
