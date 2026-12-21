@@ -1503,7 +1503,12 @@
       ];
 
       const sortedDictionary = [...dictionary].sort((a, b) => b[0].length - a[0].length);
-      let currentLabLang = localStorage.getItem('poco_lab_lang') || 'pt';
+      let currentLabLang = 'pt';
+      try {
+        currentLabLang = localStorage.getItem('poco_lab_lang') || 'pt';
+      } catch (error) {
+        console.warn('Could not load the saved language preference:', error);
+      }
 
       const i18n = {
         pt: {
@@ -2428,20 +2433,25 @@
         return preset ? preset.names[sim.lang] : profile.name;
       }
 
-      function getCurrentGameFps() {
-        if (!sim.gameProfile || sim.gameBatteryDepleted) return 0;
-        const temp = sim.temps.processor;
-        const batteryTemp = sim.temps.battery;
-        if (temp < -45) return Math.max(0, Math.round(sim.gameProfile.fps * 0.35));
-        if (temp > 115) return Math.max(0, Math.round(sim.gameProfile.fps * 0.25));
+      function getGameFps(snapshot) {
+        if (!snapshot.gameProfile || snapshot.gameBatteryDepleted) return 0;
+        const temp = snapshot.temps.processor;
+        const batteryTemp = snapshot.temps.battery;
+        if (temp < -45) return Math.max(0, Math.round(snapshot.gameProfile.fps * 0.35));
+        if (temp > 115) return Math.max(0, Math.round(snapshot.gameProfile.fps * 0.25));
 
         const socSeverity = temp > 80 ? Math.min(1, (temp - 80) / 10) : 0;
         const batterySeverity = batteryTemp > 45 ? Math.min(1, (batteryTemp - 45) / 8) : 0;
         const severity = Math.max(socSeverity, batterySeverity);
-        if (severity <= 0) return sim.gameProfile.fps;
+        if (severity <= 0) return snapshot.gameProfile.fps;
 
-        const throttledFps = 85 - severity * 10;
-        return Math.max(75, Math.min(85, Math.round(throttledFps)));
+        const throttleCeiling = Math.min(85, snapshot.gameProfile.fps);
+        const throttleFloor = Math.min(75, throttleCeiling * (75 / 85));
+        return Math.round(throttleCeiling - severity * (throttleCeiling - throttleFloor));
+      }
+
+      function getCurrentGameFps() {
+        return getGameFps(sim);
       }
 
       function getGameConsumptionWatts() {
@@ -2558,25 +2568,7 @@
           if ($(`unitComparisonName${suffix}`)) $(`unitComparisonName${suffix}`).textContent = t.unitLabel(unit.id);
           if (!snapshot) return;
           const gameName = getGameDisplayName(snapshot.gameProfile);
-          let fps = '—';
-          if (snapshot.gameProfile) {
-            if (snapshot.temps.processor < -45) {
-              fps = Math.round(snapshot.gameProfile.fps * 0.35);
-            } else if (snapshot.temps.processor > 115) {
-              fps = Math.round(snapshot.gameProfile.fps * 0.25);
-            } else {
-              const socSeverity = snapshot.temps.processor > 80
-                ? Math.min(1, (snapshot.temps.processor - 80) / 10)
-                : 0;
-              const batterySeverity = snapshot.temps.battery > 45
-                ? Math.min(1, (snapshot.temps.battery - 45) / 8)
-                : 0;
-              const severity = Math.max(socSeverity, batterySeverity);
-              fps = severity > 0
-                ? Math.max(75, Math.min(85, Math.round(85 - severity * 10)))
-                : snapshot.gameProfile.fps;
-            }
-          }
+          const fps = snapshot.gameProfile ? getGameFps(snapshot) : '—';
           const values = {
             Game: gameName,
             Battery: `${snapshot.temps.battery.toFixed(1)}°C`,
